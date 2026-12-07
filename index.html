@@ -7,13 +7,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@600;900&display=swap" rel="stylesheet">
 <style>
-/* 布局思路：一栏式“投稿系统”界面。状态条 → 年度路线图 → 论文与引用榜 → 投稿 → 扑克手牌。预印本站的红 + 超链接蓝。 */
+/* 布局思路：一栏式“投稿系统”界面。状态条 → 手牌 → 投稿 → 论文与引用榜 → 年度路线图。预印本站的红 + 超链接蓝。 */
 :root{
   --bg:#f4f4f1; --card:#ffffff; --ink:#1b1c20; --muted:#666a73; --line:#d6d6cf;
   --accent:#b31b1b; --link:#1c4f9c; --good:#1c7a4c; --warn:#a86a12; --soft:#ecebe6; --joker:#6b3fa0;
   --display:"Noto Serif SC","Songti SC","STSong",serif;
   --body:system-ui,-apple-system,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
-  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#141518; --card:#1d1f24; --ink:#e9e9e5; --muted:#9a9ea8; --line:#343741;
@@ -58,6 +57,9 @@ h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0}
 /* 状态 */
 .status{display:flex;flex-direction:column;gap:8px}
 .status h2{font-size:20px}
+.twist{border:1px solid var(--accent);border-left-width:5px;border-radius:4px;padding:6px 10px;font-size:13px;background:color-mix(in srgb,var(--accent) 7%,var(--card))}
+.twist b{font-family:var(--display);color:var(--accent);margin-right:6px}
+.twist.good{border-color:var(--good);background:color-mix(in srgb,var(--good) 7%,var(--card))} .twist.good b{color:var(--good)}
 .goal .bar{height:12px;background:var(--soft);border-radius:6px;overflow:hidden;margin-top:3px}
 .goal .bar i{display:block;height:100%;background:var(--accent);transition:width .3s}
 .goal.done .bar i{background:var(--good)}
@@ -85,11 +87,12 @@ button.node:hover{transform:translateY(-2px)}
 /* 论文、引用榜 */
 .cols{display:grid;grid-template-columns:1.5fr 1fr;gap:14px}
 @media (max-width:640px){.cols{grid-template-columns:1fr}.hero h1{font-size:32px}}
+.plist{max-height:300px;overflow-y:auto;margin-top:6px;padding-right:4px;overscroll-behavior:contain}
 .paper{padding:8px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:baseline}
-.paper:first-of-type{border-top:0}
-.paper .t{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:14px;color:var(--link);overflow-wrap:anywhere}
+.paper:first-child{border-top:0}
+.paper .t{font-family:Georgia,"Times New Roman","Songti SC",serif;font-style:italic;font-size:14px;color:var(--link);overflow-wrap:anywhere}
 .chip{display:inline-block;font-size:11px;border:1px solid currentColor;border-radius:3px;padding:0 5px;margin-right:6px;font-style:normal;font-family:var(--body)}
-.chip.oral{color:var(--accent)} .chip.main{color:var(--good)} .chip.ws,.chip.survey{color:var(--muted)} .chip.rev{color:var(--warn)}
+.chip.oral{color:var(--accent)} .chip.main{color:var(--good)} .chip.ws,.chip.survey{color:var(--muted)} .chip.rev{color:var(--warn)} .chip.hit{color:#fff;background:var(--accent);border-color:var(--accent)}
 .paper .c{white-space:nowrap;text-align:right;font-size:13px}
 .paper .c b{font-size:16px}
 .lb{display:flex;flex-direction:column;gap:8px}
@@ -98,7 +101,7 @@ button.node:hover{transform:translateY(-2px)}
 .lb-row .bar i{display:block;height:100%;background:var(--muted);border-radius:3px}
 .lb-row.me{font-weight:700}.lb-row.me .bar i{background:var(--accent)}
 .lb-row .top{display:flex;justify-content:space-between;gap:8px}
-.up{color:var(--good);font-weight:600}
+.up{color:var(--good);font-weight:600} .down{color:var(--muted)}
 .feed{font-size:13px;display:flex;flex-direction:column;gap:3px;color:var(--muted)}
 
 /* 同门中稿提醒 */
@@ -130,7 +133,7 @@ button.node:hover{transform:translateY(-2px)}
 .pc .nm{font-family:var(--display);font-size:15px;line-height:1.2}
 .pc .ds{font-size:11.5px;color:var(--muted);line-height:1.35;padding:0 12px 14px}
 .pc.s-h .idx,.pc.s-d .idx{color:var(--accent)} .pc.s-j .idx{color:var(--joker)}
-.pc.s-j{border-color:var(--joker)} .pc.up .nm{color:var(--good)}
+.pc.s-j{border-color:var(--joker)} .pc.up .nm{color:var(--good)} .pc.up{border-width:2px}
 .mini{display:inline-block;border:1px solid var(--line);border-radius:4px;padding:1px 7px;margin:2px 3px 2px 0;font-size:12px}
 
 /* 弹窗 */
@@ -156,10 +159,10 @@ textarea.share{width:100%;min-height:96px;font:inherit;font-size:13px;padding:8p
 </style>
 </head>
 <body>
-<div class="band"><div class="band-in"><b>读博肉鸽</b><span>Under review as a prototype · v0.2 · CS / AI 方向</span></div></div>
+<div class="band"><div class="band-in"><b>读博肉鸽</b><span>Under review as a prototype · v0.3 · CS / AI 方向</span></div></div>
 <div class="wrap" id="app">
   <section class="panel hero">
-    <div class="kicker">原型 v0.2</div>
+    <div class="kicker">原型 v0.3</div>
     <h1>五年，五次年度考核，<br>比谁的引用数高。</h1>
     <p>正在加载…</p>
   </section>
@@ -176,126 +179,189 @@ const pct=x=>Math.round(x*100)+"%";
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const pick=(g,a)=>a[Math.floor(g.rnd()*a.length)];
 function sample(g,arr,n){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(g.rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,n)}
+const FIB=[1,1,2,3,5,8,13,21,34,55,89,144];
 
 /* ---------- 数据 ---------- */
-const YEARS=5, GROW=1.06, TARGETS=[15,150,600,1900,5500];
+const YEARS=5, TARGETS=[18,120,320,640,1050];
 const VENUES={
-  ws:{id:"ws",name:"Workshop",tag:"水会",need:{i:1,e:1,w:1},acc:.85,rate:1.2,money:4},
-  main:{id:"main",name:"顶会主会",tag:"顶会",need:{i:1,e:2,w:2},acc:.50,rate:4,money:10},
-  oral:{id:"oral",name:"顶会 Oral",tag:"Oral",need:{i:2,e:4,w:3},acc:.28,rate:12,money:25},
-  survey:{id:"survey",name:"综述",tag:"综述",need:{i:0,e:0,w:0},acc:1,rate:3,money:4}
+  ws:{id:"ws",name:"Workshop",tag:"水会",need:{i:1,e:1,w:1},acc:.85,peak:2,money:4},
+  main:{id:"main",name:"顶会主会",tag:"顶会",need:{i:1,e:2,w:2},acc:.50,peak:6,money:10},
+  oral:{id:"oral",name:"顶会 Oral",tag:"Oral",need:{i:2,e:4,w:3},acc:.28,peak:18,money:25},
+  survey:{id:"survey",name:"综述",tag:"综述",need:{i:0,e:0,w:0},acc:1,peak:4,money:4}
 };
 const CONFS=["NeurIPS","ICML","ICLR","CVPR","ACL","AAAI"];
 const SUIT={s:"♠",d:"♦",c:"♣",h:"♥",j:"★"};
-const hairAdd=(g,n)=>{g.hair=Math.min(100,g.hair+n)};
-const hairLose=(g,n)=>{g.hair-=n};
-const favAdd=(g,n)=>{g.fav=clamp(g.fav+n,-99,100)};
+const has=(g,r)=>g.relics.includes(r);
+const hairAdd=(g,n)=>{g.hair=Math.min(g.hairCap,g.hair+n)};
+/* self=true：自己作出来的掉发（熬夜、爆肝、刷榜、咖啡），台灯能减免 */
+const hairLose=(g,n,self)=>{if(self&&has(g,"lamp"))n=Math.max(1,n-3);g.hair-=n};
+const favAdd=(g,n)=>{if(n>0&&g.twist==="abroad")return;g.fav=clamp(g.fav+n,-99,100)};
+function gainE(g,n){const k=Math.min(n,Math.max(0,g.extraCap-g.extraE));g.energy+=k;g.extraE+=k;if(k<n)say(g,"本回合额外精力已到上限。")}
+function favCost(g,n){return has(g,"vip")?Math.ceil(n/2):n}
+function spendFav(g,n){const c=favCost(g,n);if(g.fav<=c){say(g,`导师好感不够（需要多于 ${c}），这张牌白打了。`);return false}g.fav-=c;return true}
 const CARDS={
-  read:{n:"读文献",c:1,s:"s",d:"点子 +1",f:g=>{g.idea++}},
-  exp:{n:"跑实验",c:2,s:"s",d:"75% 实验 +1；失败则头发 -2",f:g=>{g.ranExp=true;if(has(g,"gpu")||g.rnd()<.75){g.exp++;say(g,"实验跑通了。")}else{hairLose(g,2);say(g,"实验不 work，白跑一晚。")}}},
-  tune:{n:"调参炼丹",c:1,s:"s",d:"下次投稿录用率 +15%",f:g=>{g.buffAcc+=.15}},
-  legacy:{n:"祖传代码",c:1,s:"s",d:"实验 +1，必定成功",f:g=>{g.exp++}},
-  hot:{n:"追热点",c:1,s:"s",d:"本回合投出的论文引用速率 ×1.5",f:g=>{g.hot=true}},
-  sota:{n:"刷榜 SOTA",c:2,s:"s",d:"实验 +2，头发 -6",f:g=>{g.exp+=2;hairLose(g,6)}},
-  oss:{n:"开源代码",c:2,s:"s",x:true,d:"消耗。引用速率最高的论文，速率 ×1.4",f:g=>{const p=[...g.papers].sort((a,b)=>b.rate-a.rate)[0];if(p){p.rate*=1.4;say(g,"代码开源了，issue 区很热闹。")}else say(g,"还没有论文可以开源。")}},
-  brain:{n:"头脑风暴",c:1,s:"s",d:"抽 3 张牌",f:g=>{draw(g,3)}},
-  skim:{n:"速读摘要",c:0,s:"s",d:"抽 2 张牌",f:g=>{draw(g,2)}},
-  ablate:{n:"消融实验",c:1,s:"s",d:"实验 +1；本回合打过“跑实验”则再 +1",f:g=>{g.exp+=g.ranExp?2:1}},
-  bigbet:{n:"憋大招",c:1,s:"s",d:"下一篇投稿的引用速率 ×1.5，可叠加",f:g=>{g.nextMult*=1.5}},
-  write:{n:"写论文",c:1,s:"d",d:"稿子 +1",f:g=>{let k=1;if(has(g,"kbd")&&!g.kbdUsed){k=2;g.kbdUsed=true}g.wri+=k}},
-  gpt:{n:"GPT 润色",c:0,s:"d",d:"稿子 +1；10% 被导师发现，好感 -10",f:g=>{g.wri++;g.stats.gpt++;if(g.rnd()<.1){g.stats.gptCaught++;favAdd(g,-10);say(g,"导师在稿子里读到了“delve into”，好感 -10。")}}},
-  template:{n:"套模板",c:1,s:"d",d:"稿子 +2",f:g=>{g.wri+=2}},
-  survey:{n:"水一篇综述",c:3,s:"d",x:true,d:"消耗。直接发表一篇综述（引用速率 3）",f:g=>{publish(g,{title:"A Survey of "+pick(g,TA)+" for "+pick(g,TB),v:"survey",mult:advMult(g),rej:0});say(g,"综述发出来了，谁都得引一下。")}},
-  report:{n:"组会汇报",c:1,s:"c",d:"导师好感 +8",f:g=>{favAdd(g,8)}},
-  collab:{n:"蹭大佬合作",c:2,s:"c",d:"点子 +1，稿子 +1",f:g=>{g.idea++;g.wri++}},
-  pie:{n:"给导师画饼",c:0,s:"c",d:"导师好感 +5，抽 1 张牌",f:g=>{favAdd(g,5);draw(g,1)}},
-  tweet:{n:"发推宣传",c:1,s:"c",d:"所有已发表论文立刻多涨一回合引用",f:g=>{g.papers.forEach(p=>{p.cites+=p.rate})}},
-  intern:{n:"带本科生",c:2,s:"c",x:true,d:"消耗。本局此后每回合 50% 实验 +1",f:g=>{g.intern++}},
-  bigname:{n:"拉大佬挂名",c:1,s:"c",d:"下次投稿录用率 +20%，导师好感 -4",f:g=>{g.buffAcc+=.2;g.stats.bigname++;favAdd(g,-4)}},
-  network:{n:"学术社交",c:1,s:"c",d:"导师好感 +5，经费 +8",f:g=>{favAdd(g,5);g.money+=8}},
-  arxiv:{n:"抢挂 arXiv",c:1,s:"j",d:"6 回合内点子不会被撞题",f:g=>{g.arxiv=6}},
-  r2:{n:"化身二号审稿人",c:1,s:"j",d:"引用最高的同门，全部论文引用速率 -30%",f:g=>{const r=topRival(g);r.papers.forEach(p=>p.rate*=.7);g.stats.r2++;say(g,`你给${r.name}的稿子打了 Strong Reject。`)}},
-  steal:{n:"偷师",c:1,s:"j",d:"点子 +1；若有同门引用比你高，实验再 +1",f:g=>{g.idea++;if(total(topRival(g).papers)>total(g.papers))g.exp++}},
-  dual:{n:"一稿多投",c:1,s:"j",x:true,d:"消耗。复制一篇在审论文再投一次，导师好感 -5",f:g=>{const p=g.review[0];if(!p){say(g,"没有在审的论文可以复制。");return}g.review.push({...p,title:p.title+" (v2)",conf:pick(g,CONFS),due:g.tick+2,rej:0});favAdd(g,-5);say(g,"你把同一篇稿子又投了一个会。")}},
-  slack:{n:"摸鱼",c:1,s:"h",d:"头发 +10",f:g=>{hairAdd(g,10);g.stats.slack++}},
-  allnight:{n:"熬夜",c:0,s:"h",d:"精力 +2，头发 -10",f:g=>{g.energy+=2;hairLose(g,10)}},
-  coffee:{n:"咖啡续命",c:0,s:"h",d:"精力 +1，头发 -4",f:g=>{g.energy++;hairLose(g,4)}},
-  gym:{n:"去健身",c:1,s:"h",d:"头发 +15",f:g=>{hairAdd(g,15)}},
-  nap:{n:"午睡",c:0,s:"h",d:"头发 +4",f:g=>{hairAdd(g,4)}},
-  flow:{n:"心流",c:2,s:"h",x:true,d:"消耗。本回合每打出一张牌，抽 1 张牌",f:g=>{g.flow=true}}
+  /* ♠ 科研 */
+  read:{n:"读文献",s:"s",c:[1,1],d:u=>`点子 +${1+u}`,f:(g,u)=>{g.idea+=1+u}},
+  exp:{n:"跑实验",s:"s",c:[2,1],d:()=>"75% 实验 +1；失败则头发 -2",f:g=>{g.ranExp=true;const p=.75-(g.twist==="compute"?.25:0);if(has(g,"gpu")||g.rnd()<p){g.exp++;say(g,"实验跑通了。")}else{hairLose(g,2);say(g,"实验不 work，白跑一晚。")}}},
+  tune:{n:"调参炼丹",s:"s",c:[1,1],d:u=>`下次投稿录用率 +${u?25:15}%`,f:(g,u)=>{g.buffAcc+=u?.25:.15}},
+  legacy:{n:"祖传代码",s:"s",c:[1,1],d:u=>u?"实验 +1，抽 1 张牌":"实验 +1，必定成功",f:(g,u)=>{g.exp++;if(u)draw(g,1)}},
+  hot:{n:"追热点",s:"s",c:[1,0],d:()=>"本回合投出的论文引用峰值 ×1.5",f:g=>{g.hot=true}},
+  sota:{n:"刷榜 SOTA",s:"s",c:[2,2],d:u=>`实验 +${2+u}，头发 -6`,f:(g,u)=>{g.exp+=2+u;hairLose(g,6,true)}},
+  oss:{n:"开源代码",s:"s",c:[2,2],x:true,d:u=>`消耗。当前涨得最快的论文，引用峰值 +${u?50:30}%`,f:(g,u)=>{const p=[...g.papers].sort((a,b)=>rateOf(g,b,true)-rateOf(g,a,true))[0];if(p){p.peak*=u?1.5:1.3;say(g,"代码开源了，issue 区很热闹。")}else say(g,"还没有论文可以开源。")}},
+  brain:{n:"头脑风暴",s:"s",c:[1,1],d:u=>`抽 ${3+u} 张牌`,f:(g,u)=>{draw(g,3+u)}},
+  skim:{n:"速读摘要",s:"s",c:[0,0],d:u=>`抽 ${1+u} 张牌`,f:(g,u)=>{draw(g,1+u)}},
+  ablate:{n:"消融实验",s:"s",c:[1,1],d:u=>`实验 +1；本回合打过“跑实验”则再 +${1+u}`,f:(g,u)=>{g.exp+=1+(g.ranExp?1+u:0)}},
+  bigbet:{n:"憋大招",s:"s",c:[1,1],d:u=>`下一篇投稿的引用峰值 +${u?75:50}%（最多叠到 +150%）`,f:(g,u)=>{g.nextBonus=Math.min(1.5,g.nextBonus+(u?.75:.5))}},
+  train:{n:"挂机训练",s:"s",c:[1,1],d:u=>`下回合开始时实验 +${2+u}`,f:(g,u)=>{g.next.exp+=2+u}},
+  synth:{n:"融会贯通",s:"s",c:[1,1],d:u=>u?"本回合每已打出 3 张牌：实验 +1、稿子 +1":"本回合每已打出 3 张牌：实验 +1",f:(g,u)=>{const k=Math.floor(g.turnPlays/3);g.exp+=k;if(u)g.wri+=k}},
+  /* ♦ 写作 */
+  write:{n:"写论文",s:"d",c:[1,1],d:u=>`稿子 +${1+u}`,f:(g,u)=>{let k=1+u;if(has(g,"kbd")&&!g.kbdUsed){k++;g.kbdUsed=true}g.wri+=k}},
+  gpt:{n:"GPT 润色",s:"d",c:[0,0],d:u=>`稿子 +1。被导师发现则好感 -10：${u?"首次必不被发现":"首次 10%"}，本节点每多用一次 +10%`,f:(g,u)=>{g.wri++;g.stats.gpt++;const p=.1*(g.gptUses+(u?0:1));g.gptUses++;if(g.rnd()<p){g.stats.gptCaught++;favAdd(g,-10);say(g,"导师在稿子里读到了“delve into”，好感 -10。")}}},
+  template:{n:"套模板",s:"d",c:[1,1],d:u=>`稿子 +${2+u}`,f:(g,u)=>{g.wri+=2+u}},
+  survey:{n:"水一篇综述",s:"d",c:[3,2],x:true,d:()=>"消耗。直接发表一篇综述",f:g=>{publish(g,{title:"A Survey of "+pick(g,TA)+" for "+pick(g,TB),v:"survey",mult:advMult(g),rej:0});say(g,"综述发出来了，谁都得引一下。")}},
+  outline:{n:"列提纲",s:"d",c:[1,1],d:u=>`下回合开始时稿子 +${1+u}，多抽 1 张牌`,f:(g,u)=>{g.next.wri+=1+u;g.next.draw+=1}},
+  /* ♣ 人脉 */
+  report:{n:"组会汇报",s:"c",c:[1,1],d:u=>`导师好感 +${u?12:8}`,f:(g,u)=>{favAdd(g,u?12:8)}},
+  collab:{n:"蹭大佬合作",s:"c",c:[2,1],d:()=>"点子 +1，稿子 +1",f:g=>{g.idea++;g.wri++}},
+  pie:{n:"给导师画饼",s:"c",c:[1,1],d:u=>`导师好感 +6，抽 ${1+u} 张牌`,f:(g,u)=>{favAdd(g,6);draw(g,1+u)}},
+  tweet:{n:"发推宣传",s:"c",c:[1,1],d:u=>`所有已发表论文立刻多涨 ${u?"1.5":"1"} 回合引用`,f:(g,u)=>{g.papers.forEach(p=>{p.cites+=rateOf(g,p,true)*(u?1.5:1)})}},
+  bigname:{n:"拉大佬挂名",s:"c",c:[1,1],d:u=>`下次投稿录用率 +${u?30:20}%，导师好感 -4`,f:(g,u)=>{g.buffAcc+=u?.3:.2;g.stats.bigname++;favAdd(g,-4)}},
+  network:{n:"学术社交",s:"c",c:[1,1],d:u=>`导师好感 +5，经费 +${u?10:6}`,f:(g,u)=>{favAdd(g,5);g.money+=u?10:6}},
+  side:{n:"做横向",s:"c",c:[2,2],d:u=>`经费 +${u?16:12}，导师好感 +3`,f:(g,u)=>{g.money+=u?16:12;favAdd(g,3)}},
+  ride:{n:"导师带飞",s:"c",c:[1,1],d:u=>`花 12 导师好感：点子 +1，实验 +${1+u}`,f:(g,u)=>{if(spendFav(g,12)){g.idea++;g.exp+=1+u}}},
+  second:{n:"挂名二作",s:"c",c:[2,2],d:u=>`花 ${u?16:22} 导师好感：直接发表一篇导师主导的顶会论文，你是二作，引用峰值减半`,f:(g,u)=>{if(spendFav(g,u?16:22)){g.stats.second++;publish(g,{title:genTitle(g),v:"main",conf:pick(g,CONFS),mult:.5*advMult(g),rej:0});say(g,"导师的论文中了，你在第二个。")}}},
+  /* ♥ 养生与卖头发 */
+  slack:{n:"摸鱼",s:"h",c:[1,1],d:u=>`头发 +${u?15:10}`,f:(g,u)=>{hairAdd(g,u?15:10);g.stats.slack++}},
+  allnight:{n:"熬夜",s:"h",c:[0,0],d:u=>`精力 +1，头发 -${u?5:8}`,f:(g,u)=>{gainE(g,1);hairLose(g,u?5:8,true)}},
+  coffee:{n:"咖啡续命",s:"h",c:[0,0],d:u=>u?"精力 +1，头发 -5，抽 1 张牌":"精力 +1，头发 -5",f:(g,u)=>{gainE(g,1);hairLose(g,5,true);if(u)draw(g,1)}},
+  gym:{n:"去健身",s:"h",c:[1,1],d:u=>`头发 +${u?22:15}`,f:(g,u)=>{hairAdd(g,u?22:15)}},
+  nap:{n:"午睡",s:"h",c:[0,0],d:u=>`头发 +${u?5:3}`,f:(g,u)=>{hairAdd(g,u?5:3)}},
+  flow:{n:"心流",s:"h",c:[2,1],d:()=>"本回合接下来每打出一张牌抽 1 张，最多 5 张",f:g=>{g.flow=5}},
+  grind:{n:"爆肝",s:"h",c:[1,1],d:u=>`头发 -10：实验 +1，稿子 +${1+u}`,f:(g,u)=>{hairLose(g,10,true);g.exp++;g.wri+=1+u}},
+  /* ★ 阴招 */
+  arxiv:{n:"抢挂 arXiv",s:"j",c:[1,0],d:()=>"6 回合内点子不会被撞题",f:g=>{g.arxiv=6}},
+  r2:{n:"化身二号审稿人",s:"j",c:[1,1],d:u=>`引用最高的同门，所有论文引用峰值 -${u?35:25}%`,f:(g,u)=>{const r=topRival(g);r.papers.forEach(p=>p.peak*=u?.65:.75);g.stats.r2++;say(g,`你给${r.name}的稿子打了 Strong Reject。`)}},
+  steal:{n:"偷师",s:"j",c:[1,1],d:u=>u?"点子 +1，实验 +1":"点子 +1；若有同门引用比你高，实验再 +1",f:(g,u)=>{g.idea++;if(u||total(topRival(g).papers)>total(g.papers))g.exp++}},
+  dual:{n:"一稿多投",s:"j",c:[1,1],x:true,d:u=>`消耗。复制一篇在审论文再投一次${u?"":"，导师好感 -5"}`,f:(g,u)=>{const p=g.review[0];if(!p){say(g,"没有在审的论文可以复制。");return}g.review.push({...p,title:p.title+" (v2)",conf:pick(g,CONFS),due:g.tick+2,rej:0});g.yearSubs++;if(!u)favAdd(g,-5);say(g,"你把同一篇稿子又投了一个会。");checkTitles(g)}},
+  moon:{n:"悄悄实习",s:"j",c:[2,2],d:u=>`经费 +${u?18:14}，实验 +1；20% 被导师发现，好感 -15`,f:(g,u)=>{g.money+=u?18:14;g.exp++;g.stats.moon++;if(g.rnd()<.2){g.stats.moonCaught++;favAdd(g,-15);say(g,"导师在公司官网的团队合影里看到了你，好感 -15。")}}}
 };
 const START_DECK=["read","read","exp","exp","exp","write","write","slack","allnight","report"];
-const POOL=Object.keys(CARDS).filter(k=>!["allnight"].includes(k));
+const POOL=Object.keys(CARDS).filter(k=>k!=="allnight");
 const RELICS={
   gpu:{n:"二手 4090",d:"跑实验必定成功"},
   code:{n:"师兄的代码库",d:"每个打牌节点开始时实验 +1"},
+  notebook:{n:"灵感笔记本",d:"每个打牌节点开始时点子 +1"},
+  overleaf:{n:"Overleaf 会员",d:"每个打牌节点开始时稿子 +1"},
   chair:{n:"人体工学椅",d:"每回合不再自然掉发"},
   letter:{n:"大佬推荐信",d:"录用率 +10%"},
   kbd:{n:"机械键盘",d:"每回合第一张“写论文”多得 1 份稿子"},
   cafe:{n:"永动咖啡机",d:"每回合精力 +1，头发额外 -2"},
-  screen:{n:"第二块屏幕",d:"每回合多抽 2 张牌"},
-  zotero:{n:"Zotero",d:"每回合每打出 3 张牌，抽 1 张"},
-  bald:{n:"秃头光环",d:"头发不超过 30 时，所有牌费用 -1"},
-  tonic:{n:"生发液",d:"每回合开始头发 +4"},
-  mill:{n:"论文工厂",d:"投 Workshop 不需要点子"},
-  clique:{n:"引用互助群",d:"每发表一篇论文，其余已发表论文引用速率 +8%"},
-  sword:{n:"十年磨一剑",d:"Oral 的引用速率 ×2"},
-  kol:{n:"十万粉博主号",d:"你的论文每回合多涨 25% 引用"},
-  mole:{n:"审稿人账号",d:"每进入一个节点，引用最高的同门速率 -8%"},
-  buddy:{n:"导师的饭搭子",d:"导师好感对录用率的影响翻倍；鼓掌好感 +3"},
-  ice:{n:"冰美式续杯",d:"每回合打出的第一张 0 费牌，精力 +1"},
-  grant:{n:"国自然面上",d:"每回合经费额外 +4"},
+  redbull:{n:"红牛",d:"每回合额外精力的上限 +1"},
+  ice:{n:"冰美式续杯",d:"每回合打出的第一张 0 费牌，精力 +1（计入额外精力上限）"},
   recycle:{n:"待办清单",d:"没用完的精力留到下回合，最多 2 点"},
-  wig:{n:"假发",d:"头发掉光时救你一次，头发回到 40"}
+  screen:{n:"第二块屏幕",d:"每回合多抽 2 张牌"},
+  zotero:{n:"Zotero",d:"每回合每打出 3 张牌抽 1 张，最多 3 次"},
+  cluster:{n:"集群账号",d:"手牌上限 +2，每回合可以多洗一次弃牌堆"},
+  bald:{n:"秃头光环",d:"头发不超过 30 时，每回合精力 +1"},
+  boldener:{n:"光头自信",d:"头发不超过 30 时，录用率 +15%"},
+  tonic:{n:"生发液",d:"每回合开始头发 +4"},
+  lamp:{n:"工位台灯",d:"熬夜、爆肝、刷榜、咖啡的掉发各 -3"},
+  wig:{n:"假发",d:"头发掉光时救你一次，头发回到 40"},
+  mill:{n:"论文工厂",d:"投 Workshop 不需要点子"},
+  clique:{n:"引用互助群",d:"每发表一篇论文，其余论文引用峰值 +5%，每篇最多吃 10 次"},
+  sword:{n:"十年磨一剑",d:"Oral 的引用峰值 ×1.6"},
+  kol:{n:"十万粉博主号",d:"你的论文每回合多涨 20% 引用"},
+  fan:{n:"课题组公众号",d:"新论文更快到达引用高峰"},
+  evergreen:{n:"经典之作",d:"你的论文过气后的保底引用从峰值的 12% 提到 30%"},
+  mole:{n:"审稿人账号",d:"每进入一个节点，引用最高的同门所有论文峰值 -6%"},
+  snitch:{n:"举报信模板",d:"每次年度考核时，引用最高的同门总引用 -10%"},
+  lucky:{n:"锦鲤头像",d:"Rebuttal 时“怼回去”必定成功"},
+  buddy:{n:"导师的饭搭子",d:"导师好感对录用率的影响翻倍；鼓掌好感 +3"},
+  vip:{n:"导师的自己人",d:"“导师带飞”“挂名二作”花的好感减半"},
+  grant:{n:"国自然面上",d:"每回合经费额外 +3"},
+  discount:{n:"报销达人",d:"二手群所有价格 -25%"},
+  ta:{n:"助教岗",d:"每通过一次年度考核，经费额外 +30"},
+  hr:{n:"本科生导师制",d:"本科生每回合出实验的概率从 50% 提到 80%"}
 };
 const ADVISORS={
   free:{n:"放养型导师",q:"“有事发邮件，我一学期回一次。”",d:"考核目标 ×0.8；录用率 -10%",goal:.8,acc:-.1},
   push:{n:"Push 型导师",q:"周日晚 11 点：“在吗？进展同步一下。”",d:"每回合精力 +1，头发额外 -2",goal:1,acc:0},
-  star:{n:"学术大牛",q:"“我只挂通讯，别的你看着办。”",d:"录用率 +12%，引用速率 ×1.3；考核目标 ×1.4",goal:1.4,acc:.12},
-  ap:{n:"新晋 AP",q:"“这段我帮你重写了，你看看。”",d:"每回合稿子 +1；博 3 起每年 25% 非升即走，加成消失",goal:1,acc:0},
+  star:{n:"学术大牛",q:"“我只挂通讯，别的你看着办。”",d:"录用率 +12%，引用峰值 ×1.25；考核目标 ×1.25",goal:1.25,acc:.12},
+  ap:{n:"新晋 AP",q:"“这段我帮你重写了，你看看。”",d:"每回合稿子 +1；考核目标 ×1.1",goal:1.1,acc:0},
   biz:{n:"创业型导师",q:"“这个横向很简单，一周搞定。”",d:"每个打牌节点首回合精力 -1，但实验 +1、经费 +6",goal:1,acc:0}
 };
-const RIVALS=[{name:"卷王师兄",p:.22,rate:4,tag:"顶会"},{name:"水王师姐",p:.4,rate:1.2,tag:"水会"},{name:"天才师弟",p:.08,rate:14,tag:"Oral"}];
+const RIVALS=[{name:"卷王师兄",p:.2,peak:6,tag:"顶会"},{name:"水王师姐",p:.38,peak:2,tag:"水会"},{name:"天才师弟",p:.07,peak:20,tag:"Oral"}];
 const NODES={
   W:{n:"工位",d:"打牌 2 回合"},
   D:{n:"赶 DDL",d:"打牌 3 回合，精力 +1，掉发更快，录用 +10%，完成得遗物"},
   E:{n:"奇遇",d:"随机事件"},
-  S:{n:"二手群",d:"花经费买牌、遗物、删牌"},
+  S:{n:"二手群",d:"花经费买牌、遗物、招本科生、删牌"},
   R:{n:"放假",d:"回头发、升级牌或哄导师"},
   C:{n:"师兄清工位",d:"白拿一件遗物"},
   B:{n:"年度考核",d:"总引用达标才能继续"}
 };
-const TA=["Attention","Diffusion","Transformer","Mamba","LoRA","Agents","World Models","RAG","Chain-of-Thought","Gaussian Splatting","Prompting","Distillation","Contrastive Learning","Tokenizers","Reward Hacking"];
-const TB=["Long-Tail Recognition","Embodied AI","Code Generation","Video Understanding","Peer Review","Hyperparameter Tuning","Graduate Students","Autonomous Driving","Low-Resource Languages","Time Series","Cat Videos","GPU Poverty"];
-const TADJ=["Efficient","Robust","Unified","Scalable","Training-Free","Interpretable","Embarrassingly Simple","Yet Another"];
-const TNAME=["PhDFormer","SlackNet","DDL-GPT","BaldBench","RebuttalLM","GradDescent++","Reviewer2Vec","OverfitNet"];
+/* 年度变故：博 2 起每年一条，专门针对某种打法 */
+const TWISTS={
+  swap:{n:"导师换人",d:"院系调整，你被转到了另一位导师名下。规则和考核目标跟着变。"},
+  gptwipe:{n:"领域被冲烂",d:"新一代大模型发布。你已发表论文的引用峰值全部 -40%，手里的点子和实验清零，在审论文录用率 -15%。"},
+  fib:{n:"经费紧张",d:"学院要求“厉行节约”：本年每回合从第 4 张牌起，每打一张扣经费，按斐波那契递增（1、1、2、3、5、8…），钱不够就打不出。"},
+  abroad:{n:"导师出国访学",d:"有时差，回消息慢：本年导师好感无法增加。"},
+  sick:{n:"体检报告",d:"医生让你少熬夜：本年头发上限降到 75。"},
+  purge:{n:"清理水会",d:"学院不再认 Workshop：本年 Workshop 录用率 -35%。"},
+  strict:{n:"审稿收紧",d:"投稿量翻倍，录用名额没变：本年所有投稿录用率 -12%。"},
+  audit:{n:"学风整顿",d:"本年所有阴招牌（★）费用 +1。"},
+  compute:{n:"算力紧缺",d:"集群被大项目包场：本年“跑实验”成功率 -25%（有 4090 不受影响）。"},
+  freeze:{n:"经费冻结",d:"本年每回合不发经费，二手群全场涨价 50%。"},
+  genius:{n:"同门开挂",d:"天才师弟找到了感觉：本年他中稿的概率翻倍。"},
+  hotyear:{n:"新风口",good:true,d:"你的方向突然火了：本年投出的论文引用峰值 ×1.4。"}
+};
+const TA=["Attention","Diffusion","Transformers","Mamba","LoRA","Agents","World Models","RAG","Chain-of-Thought","Gaussian Splatting","Prompting","Distillation","Contrastive Learning","Reward Hacking","A Bigger Model"];
+const TB=["Advisor Mood Prediction","Canteen Queue Forecasting","Hairline Recession Detection","Group Meeting Survival","Milk Tea Recommendation","Deadline Extension Forecasting","Reviewer 2 Detection","Slacking Detection","Cat Video Understanding","GPU Poverty Alleviation","Graduate Student Retention","Rebuttal Generation","Roommate Snoring Separation"];
+const TX=["GPUs","Sleep","Baselines","a Second Reviewer","Funding","毕业","My Advisor's Approval"];
+const TR=["PhD Students","Reviewers","Advisors","Group Meeting Attendees","Teaching Assistants","Rebuttal Writers"];
+const TADJ=["Efficient","Robust","Unified","Scalable","Training-Free","Embarrassingly Simple","Yet Another","Surprisingly Bad"];
+const TNAME=["PhDFormer","SlackNet","DDL-GPT","BaldBench","RebuttalLM","GradDescent++","Reviewer2Vec","OverfitNet","MoYu-1B","TuoYan-v2"];
+const TAZ=["玄学调参","注意力机制","大模型","师兄祖传代码","扩散模型","强化学习","提示词工程","导师直觉"];
+const TBZ=["导师心情预测","食堂排队时长估计","发际线后移检测","组会生存策略","奶茶推荐","DDL 延期概率建模","二号审稿人识别","摸鱼行为检测","相亲成功率预测"];
 function genTitle(g){const A=pick(g,TA),B=pick(g,TB),J=pick(g,TADJ),N=pick(g,TNAME);
-  return pick(g,[`${A} Is All You Need for ${B}`,`Rethinking ${A} for ${B}`,`Towards ${J} ${B}: A ${A} Perspective`,`Do We Really Need ${A} in ${B}?`,`${N}: ${J} ${B} via ${A}`,`${J} ${A} for ${B}`,`${A} Meets ${B}`])}
+  return pick(g,[
+    `${A} Is All You Need, Except for ${pick(g,TX)}`,`Rethinking ${A} for ${B}`,`Do We Really Need ${A}? A ${2+Math.floor(g.rnd()*6)}-Year PhD Study`,
+    `${N}: ${J} ${B} via ${A}`,`${A} Meets ${B}：导师说这个能中`,`Towards ${J} ${B}`,
+    `We Tried ${A} on ${B} and Only Seed 42 Works`,`Large Language Models Are Zero-Shot ${pick(g,TR)}`,
+    `基于${pick(g,TAZ)}的${pick(g,TBZ)}方法`,`${B} in the Wild: A Benchmark Nobody Asked For`,
+    `Free Lunch for ${B}? No.`,`${A} Considered Harmful for ${B}`,`One Weird Trick to Improve ${B} by 0.1%`,
+    `${N}：一种${pick(g,TAZ)}驱动的${pick(g,TBZ)}框架`])}
 
 /* 称号：奇怪的 combo 才解锁 */
 const TITLES=[
-  {id:"water",n:"灌水宗师",d:"单局发表 15 篇 Workshop",t:g=>cnt(g,"ws")>=15},
-  {id:"oral",n:"Oral 收割机",d:"单局中 4 篇 Oral",t:g=>cnt(g,"oral")>=4},
+  {id:"engine",n:"论文机器启动",d:"一回合打出 12 张牌",t:g=>g.stats.maxPlays>=12},
+  {id:"fast",n:"快科研",d:"一个学年投出 12 篇",t:g=>g.yearSubs>=12},
+  {id:"water",n:"灌水宗师",d:"单局发表 10 篇 Workshop",t:g=>cnt(g,"ws")>=10},
+  {id:"oral",n:"Oral 收割机",d:"单局中 3 篇 Oral",t:g=>cnt(g,"oral")>=3},
+  {id:"hitoral",n:"天选之子",d:"中一篇爆款 Oral",t:g=>g.papers.some(p=>p.hit&&p.v==="oral")},
   {id:"survey",n:"综述战神",d:"单局发表 3 篇综述",t:g=>cnt(g,"survey")>=3},
+  {id:"second",n:"万年老二",d:"单局挂名二作 5 篇",t:g=>g.stats.second>=5},
   {id:"phoenix",n:"一稿多投战神",d:"同一篇被拒 3 次后中了",t:g=>g.papers.some(p=>p.rej>=3)},
   {id:"tough",n:"百折不挠",d:"单局被拒 8 次",t:g=>g.stats.rej>=8},
-  {id:"engine",n:"永动机",d:"一回合打出 15 张牌",t:g=>g.stats.maxPlays>=15},
-  {id:"tsukuyomi",n:"无限月读",d:"一回合抽 25 张牌",t:g=>g.stats.maxDraws>=25},
+  {id:"tsukuyomi",n:"无限月读",d:"一回合额外抽 12 张牌",t:g=>g.stats.maxDraws>=12},
   {id:"baldpass",n:"光头强者",d:"头发不超过 10 时通过年度考核",t:g=>g.stats.baldPass},
   {id:"hair",n:"发际线守护者",d:"毕业时头发不少于 90",t:(g,o)=>o&&o.kind==="grad"&&g.hair>=90},
   {id:"pet",n:"鞠躬尽瘁",d:"导师好感 100 的同时头发不超过 20",t:g=>g.fav>=100&&g.hair<=20},
+  {id:"filial",n:"忠孝两难",d:"连续两次放假都在睡觉",t:g=>g.stats.filial},
   {id:"daji",n:"学术妲己",d:"单局拉大佬挂名 6 次",t:g=>g.stats.bigname>=6},
   {id:"judge",n:"赛博判官",d:"单局当 5 次二号审稿人",t:g=>g.stats.r2>=5},
   {id:"gptson",n:"GPT 之子",d:"用 GPT 润色 10 次且从没被发现",t:g=>g.stats.gpt>=10&&g.stats.gptCaught===0},
+  {id:"moon",n:"时间管理大师",d:"悄悄实习 6 次且从没被发现",t:g=>g.stats.moon>=6&&g.stats.moonCaught===0},
   {id:"army",n:"本科生军团",d:"同时带 5 个本科生",t:g=>g.intern>=5},
   {id:"slacker",n:"摸鱼毕业",d:"摸鱼 12 次并顺利毕业",t:(g,o)=>o&&o.kind==="grad"&&g.stats.slack>=12},
   {id:"lonewolf",n:"孤狼",d:"全程从不鼓掌并毕业",t:(g,o)=>o&&o.kind==="grad"&&g.stats.claps===0&&g.stats.noClaps>0},
-  {id:"clapper",n:"鼓掌机器",d:"单局鼓掌 50 次",t:g=>g.stats.claps>=50},
-  {id:"one",n:"一篇封神",d:"单篇论文引用过 8000",t:g=>g.papers.some(p=>p.cites>=8000)},
-  {id:"tenk",n:"万引大佬",d:"总引用过 50000",t:g=>total(g.papers)>=50000},
+  {id:"clapper",n:"鼓掌机器",d:"单局鼓掌 40 次",t:g=>g.stats.claps>=40},
+  {id:"one",n:"一篇封神",d:"单篇论文引用过 600",t:g=>g.papers.some(p=>p.cites>=600)},
+  {id:"tenk",n:"五千引大佬",d:"总引用过 5000",t:g=>total(g.papers)>=5000},
   {id:"king",n:"卷王之王",d:"毕业时引用是第二名的 3 倍以上",t:(g,o)=>o&&o.kind==="grad"&&o.rank===1&&o.board[1]&&o.cites>3*Math.max(1,o.board[1].c)},
-  {id:"rich",n:"经费自由",d:"手握 250 经费",t:g=>g.money>=250},
-  {id:"relics",n:"工位仓鼠",d:"同时拥有 15 件遗物",t:g=>g.relics.length>=15}
+  {id:"rich",n:"经费自由",d:"手握 300 经费",t:g=>g.money>=300},
+  {id:"relics",n:"工位仓鼠",d:"同时拥有 15 件遗物",t:g=>g.relics.length>=15},
+  {id:"thin",n:"断舍离",d:"牌库只剩 6 张以下时通过年度考核",t:g=>g.stats.thinPass}
 ];
 
 /* ---------- 牌面配图（SVG，同一张牌有多种图） ---------- */
@@ -321,54 +387,88 @@ const ARTS={
   skim:[["word","摘要","只看图和表"],["word","TL;DR","读完等于没读"]],
   ablate:[["word","w/o","表 7：消融实验"]],
   bigbet:[["word","憋","下一篇是个大的"]],
+  train:[["term",["$ nohup python &","[1] 31337","明早来看"]],["word","nohup","人走了，卡还在跑"]],
+  synth:[["word","通了","原来是一回事"]],
   write:[["term",["\\section{Method}","\\todo{写完}","% 明天再改"]],["word","Overleaf","第 47 次编译"],["term",["\\begin{abstract}","We propose a","novel framework"]]],
   gpt:[["chat",["帮我润色这段","Certainly! Let's delve"]]],
   template:[["term",["\\documentclass","\\usepackage{neurips}","% 去年的模板"]]],
   survey:[["page","A Survey of Everything Everywhere"]],
+  outline:[["term",["1. Intro","2. Method (TODO)","3. ???"]]],
   report:[["chat",["导师：进展如何","我：有初步结果"]],["word","组会","PPT 第 14 页"]],
   collab:[["chat",["大佬：挂个名？","好的老师！"]]],
   pie:[["chat",["这个能中顶会","导师：很好"]],["word","饼","又大又圆"]],
   tweet:[["word","转发","求转求引求星"]],
-  intern:[["chat",["学长这个怎么跑","先装环境"]]],
   bigname:[["word","et al.","通讯作者 ×3"]],
   network:[["word","茶歇","换了 12 张名片"]],
+  side:[["word","横向","甲方：再改一版"],["chat",["甲方：logo 放大","好的"]]],
+  ride:[["chat",["导师：我来改","谢谢老师！"]]],
+  second:[["word","二作","* equal contribution"]],
   arxiv:[["word","arXiv","2612.04567 v1"]],
   r2:[["word","Reject","Reviewer #2"],["word","1 分","confidence 5"]],
   steal:[["word","偷师","路过师兄的屏幕"]],
   dual:[["word","×2","同时投两个会"]],
+  moon:[["word","实习","工牌藏在包里"],["chat",["HR：周一入职","别告诉我导师"]]],
   slack:[["word","摸鱼","刷了 2 小时短视频"],["word","B 站","又看完一部番"],["word","带薪","如厕 40 分钟"]],
   allnight:[["word","03:47","实验室只剩你"],["word","05:12","天亮了"]],
   coffee:[["word","咖啡","今天第 5 杯"],["word","冰美式","续命"]],
   gym:[["word","健身","办卡后第 2 次来"]],
   nap:[["word","午睡","趴桌 20 分钟"]],
-  flow:[["word","心流","谁也别叫我"]]
+  flow:[["word","心流","谁也别叫我"]],
+  grind:[["word","爆肝","连续第 3 个通宵"]]
 };
 function artOf(c){const list=ARTS[c.id]||[["word",CARDS[c.id].n,""]],a=list[c.art%list.length];return A[a[0]](a[1],a[2])}
 
 /* ---------- 状态 ---------- */
-let G=null, screen="home", busy=false, modalState=null, best=null, owned={};
-try{best=JSON.parse(localStorage.getItem("phd-rogue-best2")||"null");owned=JSON.parse(localStorage.getItem("phd-rogue-titles")||"{}")}catch(e){}
-const has=(g,r)=>g.relics.includes(r);
+let G=null, screen="home", busy=false, modalState=null, best=null, owned={}, ui={fold:false};
+try{best=JSON.parse(localStorage.getItem("phd-rogue-best3")||"null");owned=JSON.parse(localStorage.getItem("phd-rogue-titles")||"{}")}catch(e){}
 const total=ps=>ps.reduce((s,p)=>s+p.cites,0);
-const rateSum=ps=>ps.reduce((s,p)=>s+p.rate,0);
 const cnt=(g,v)=>g.papers.filter(p=>p.v===v).length;
 const topRival=g=>[...g.rivals].sort((a,b)=>total(b.papers)-total(a.papers))[0];
 function hIndex(ps){const c=ps.map(p=>Math.floor(p.cites)).sort((a,b)=>b-a);let h=0;while(h<c.length&&c[h]>=h+1)h++;return h}
-function say(g,m){g.log.unshift(m);if(g.log.length>5)g.log.pop()}
-const advOn=(g,k)=>g.adv===k&&g.advOn;
-const advMult=g=>advOn(g,"star")?1.3:1;
+function say(g,m){if(g.log[0]===m)return;g.log.unshift(m);if(g.log.length>5)g.log.pop()}
+const advMult=g=>g.adv==="star"?1.25:1;
 const target=g=>Math.round(TARGETS[g.year-1]*ADVISORS[g.adv].goal);
 const mk=(g,id)=>({id,up:false,art:Math.floor(g.rnd()*8)});
 const cardName=c=>CARDS[c.id].n+(c.up?"+":"");
-function cardCost(g,c){let k=CARDS[c.id].c;if(c.up&&k>0)k--;if(has(g,"bald")&&g.hair<=30)k--;return Math.max(0,k)}
-function cardDesc(c){const d=CARDS[c.id];return d.d+(c.up?(d.c>0?"（已升级：费用 -1）":"（已升级：再抽 1 张）"):"")}
+const cardDesc=c=>CARDS[c.id].d(c.up?1:0);
+function cardCost(g,c){let k=CARDS[c.id].c[c.up?1:0];if(g.twist==="audit"&&CARDS[c.id].s==="j")k++;return k}
+const fibFee=g=>g.twist==="fib"&&g.turnPlays>=3?FIB[Math.min(g.turnPlays-3,FIB.length-1)]:0;
+const playable=(g,c)=>g.energy>=cardCost(g,c)&&g.money>=fibFee(g);
+/* 引用曲线：先升后降。每篇论文有自己的峰值、到峰时间和衰退速度 */
+function mkPaper(g,peak,mine){
+  const z=(g.rnd()+g.rnd()+g.rnd()-1.5)*2;let q=Math.exp(.3*z),hit=false;
+  if(g.rnd()<.06){q*=2;hit=true}
+  let mu=3+g.rnd()*3;if(mine&&has(g,"fan"))mu=Math.max(1,mu-2);
+  return {cites:0,peak:peak*q,mu,sig:3.5+g.rnd()*3,age:0,hit,boost:0};
+}
+function rateOf(g,p,mine){const fl=mine&&has(g,"evergreen")?.3:.12,s=p.age<p.mu?p.mu/2:p.sig;
+  return p.peak*(fl+(1-fl)*Math.exp(-((p.age-p.mu)**2)/(2*s*s)))*(mine&&has(g,"kol")?1.2:1)}
+const rateSum=(g,ps,mine)=>ps.reduce((s,p)=>s+rateOf(g,p,mine),0);
 function accProb(g,v,bonus){
-  let p=VENUES[v].acc+g.buffAcc+(g.fav-50)/250*(has(g,"buddy")?2:1)+(g.advOn?ADVISORS[g.adv].acc:0)+(has(g,"letter")?.1:0)+(g.work&&g.work.type==="D"?.1:0)+(bonus||0);
+  let p=VENUES[v].acc+g.buffAcc+(g.fav-50)/250*(has(g,"buddy")?2:1)+ADVISORS[g.adv].acc+(has(g,"letter")?.1:0)+(g.work&&g.work.type==="D"?.1:0)+(bonus||0);
+  if(g.twist==="strict")p-=.12;if(g.twist==="purge"&&v==="ws")p-=.35;if(has(g,"boldener")&&g.hair<=30)p+=.15;
   return clamp(p,.05,.95);
 }
-function draw(g,n){for(let i=0;i<n;i++){if(!g.drawPile.length){g.drawPile=sample(g,g.discard,g.discard.length);g.discard=[]}if(!g.drawPile.length)return;g.hand.push(g.drawPile.pop());g.turnDraws++;if(g.turnDraws>g.stats.maxDraws)g.stats.maxDraws=g.turnDraws}}
-function publish(g,p){const v=VENUES[p.v];if(has(g,"clique"))g.papers.forEach(q=>q.rate*=1.08);
-  g.papers.push({title:p.title,v:p.v,conf:p.conf||"",cites:0,rate:v.rate*(p.mult||1),rej:p.rej||0});g.money+=v.money;checkTitles(g)}
+const peakMult=(g,v)=>(g.hot?1.5:1)*advMult(g)*(1+g.nextBonus)*(v==="oral"&&has(g,"sword")?1.6:1)*(g.twist==="hotyear"?1.4:1);
+function draw(g,n,free){
+  const lim=10+(has(g,"cluster")?2:0);
+  for(let i=0;i<n;i++){
+    if(g.hand.length>=lim){say(g,`手牌已到上限 ${lim} 张。`);return}
+    if(!g.drawPile.length){
+      if(!g.discard.length)return;
+      if(!free){if(g.reshuffles>=1+(has(g,"cluster")?1:0)){say(g,"弃牌堆本回合已经洗过，抽不到牌了。");return}g.reshuffles++}
+      g.drawPile=sample(g,g.discard,g.discard.length);g.discard=[];
+    }
+    g.hand.push(g.drawPile.pop());
+    if(!free){g.turnDraws++;if(g.turnDraws>g.stats.maxDraws)g.stats.maxDraws=g.turnDraws}
+  }
+}
+function publish(g,p){
+  const v=VENUES[p.v];
+  if(has(g,"clique"))g.papers.forEach(q=>{if(q.boost<10){q.boost++;q.peak*=1.05}});
+  g.papers.push({title:p.title,v:p.v,conf:p.conf||"",rej:p.rej||0,...mkPaper(g,v.peak*(p.mult||1),true)});
+  g.money+=v.money;checkTitles(g);
+}
 function needOf(g,v){const n=VENUES[v].need;return {i:(v==="ws"&&has(g,"mill"))?0:n.i,e:n.e,w:n.w}}
 function canAfford(g,v){const n=needOf(g,v);return g.idea>=n.i&&g.exp>=n.e&&g.wri>=n.w}
 function checkTitles(g,o){for(const t of TITLES){if(g.got[t.id])continue;let ok=false;try{ok=t.t(g,o)}catch(e){}if(ok){g.got[t.id]=true;g.newTitles.push(t);if(!owned[t.id]){owned[t.id]=1;try{localStorage.setItem("phd-rogue-titles",JSON.stringify(owned))}catch(e){}}say(g,`解锁称号：${t.n}`)}}}
@@ -376,7 +476,7 @@ function modal(opts){
   if(typeof window!=="undefined"&&window.__bot)return Promise.resolve(window.__bot(opts,G));
   return new Promise(res=>{modalState={opts,res};renderModal()});
 }
-const cardChoice=id=>({label:CARDS[id].n,sub:`${SUIT[CARDS[id].s]} 费用 ${CARDS[id].c}。${CARDS[id].d}`});
+const cardChoice=id=>({label:CARDS[id].n,sub:`${SUIT[CARDS[id].s]} 费用 ${CARDS[id].c[0]}。${CARDS[id].d(0)}`});
 const relicChoice=k=>({label:RELICS[k].n,sub:RELICS[k].d});
 const freeRelics=g=>Object.keys(RELICS).filter(k=>!has(g,k));
 async function offerRelic(g,n,kicker,title,body){
@@ -392,33 +492,53 @@ async function offerCard(g,kicker,title,body){
 /* ---------- 开局与地图 ---------- */
 async function newGame(daily){
   const d=new Date(),label=daily?`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`:"随机";
-  const seed=daily?hashStr("phd-rogue2-"+label):(Math.random()*2**32)>>>0;
-  G={rnd:mulberry32(seed),label,daily,year:1,layer:0,map:[],path:[],tick:0,hair:100,fav:50,money:20,energy:3,idea:0,exp:0,wri:0,
-     deck:[],drawPile:[],discard:[],exhaust:[],hand:[],papers:[],review:[],drawer:[],relics:[],adv:null,advOn:true,work:null,
-     buffAcc:0,hot:false,nextMult:1,arxiv:0,intern:0,kbdUsed:false,iceUsed:false,flow:false,ranExp:false,carry:0,turnPlays:0,turnDraws:0,
-     wigUsed:false,removes:0,log:[],claps:[],lastGain:0,over:null,got:{},newTitles:[],
-     rivals:RIVALS.map(r=>({...r,papers:[],last:0})),
-     stats:{rej:0,sub:0,gpt:0,gptCaught:0,bigname:0,r2:0,slack:0,claps:0,noClaps:0,maxPlays:0,maxDraws:0,baldPass:false,yc:[]}};
-  const g=G;screen="map";busy=true;render();
+  const seed=daily?hashStr("phd-rogue3-"+label):(Math.random()*2**32)>>>0;
+  G={rnd:mulberry32(seed),label,daily,year:1,layer:0,map:[],path:[],tick:0,hair:100,hairCap:100,fav:50,money:20,energy:3,idea:0,exp:0,wri:0,
+     deck:[],drawPile:[],discard:[],hand:[],papers:[],review:[],drawer:[],relics:[],adv:null,work:null,twist:null,plan:[],
+     buffAcc:0,hot:false,nextBonus:0,arxiv:0,intern:0,kbdUsed:false,iceUsed:false,flow:0,ranExp:false,carry:0,turnPlays:0,turnDraws:0,
+     reshuffles:0,extraE:0,extraCap:1,gptUses:0,next:{exp:0,wri:0,draw:0},yearSubs:0,restHair:0,
+     wigUsed:false,removes:0,log:[],claps:[],over:null,got:{},newTitles:[],
+     rivals:RIVALS.map(r=>({...r,papers:[]})),
+     stats:{rej:0,sub:0,gpt:0,gptCaught:0,moon:0,moonCaught:0,bigname:0,r2:0,slack:0,second:0,claps:0,noClaps:0,maxPlays:0,maxDraws:0,baldPass:false,thinPass:false,filial:false,yc:[]}};
+  const g=G;screen="map";busy=true;ui.fold=false;render();
   const advs=sample(g,Object.keys(ADVISORS),3);
   const a=await modal({kicker:"开局 · 选导师",title:"三封套磁信都回了",body:"导师决定这一局的规则。",choices:advs.map(k=>({label:ADVISORS[k].n,sub:`${ADVISORS[k].q} ${ADVISORS[k].d}。`}))});
   g.adv=advs[a];
   await offerRelic(g,3,"开局 · 选遗物","师兄毕业了，留下三样东西","只能拿一样。");
   g.deck=START_DECK.map(id=>mk(g,id));
+  /* 博 2–5 的变故开局就定好；至少有一条是“导师换人”或“领域被冲烂” */
+  g.plan=sample(g,Object.keys(TWISTS),4);
+  if(!g.plan.includes("swap")&&!g.plan.includes("gptwipe"))g.plan[Math.floor(g.rnd()*4)]=pick(g,["swap","gptwipe"]);
   say(g,`你入学了。导师：${ADVISORS[g.adv].n}。`);
   genYear(g);busy=false;render();
 }
+/* 路线图：特殊节点不会在相邻两站连续出现，每年数量也有上限 */
 function genYear(g){
-  const guar=[["W"],["W","D"],["S","R"],["W","D"],["E"],["W"]],bag=["W","W","W","E","E","D","S","R","C"];
-  g.map=guar.map((gu,i)=>{const o=[pick(g,gu)];const n=i===0?2:(g.rnd()<.45?3:2);let guard=0;
-    while(o.length<n&&guard++<30){const t=pick(g,bag);if(!o.includes(t))o.push(t)}
-    if(i===5&&!o.includes("R"))o[1]="R";return sample(g,o,o.length)});
-  g.map.push(["B"]);g.layer=0;g.path=[];
+  const guar=[["W"],["W","D"],["S","R"],["W","D"],["E"],["W"]],bag=["W","W","W","E","E","D","S","R","C"],cap={S:2,R:1,C:1,D:2},used={S:0,R:0,C:0,D:0};
+  let prev=[];g.map=[];
+  for(let i=0;i<6;i++){
+    const ok=t=>!(t in cap)||(!prev.includes(t)&&used[t]<cap[t]&&!(i===4&&t==="R"));
+    const gu=guar[i].filter(ok),o=[gu.length?pick(g,gu):"W"],n=i===0?2:(g.rnd()<.45?3:2);let guard=0;
+    while(o.length<n&&guard++<40){const t=pick(g,bag);if(!o.includes(t)&&ok(t))o.push(t)}
+    if(i===5&&!o.includes("R")){if(o.length<2)o.push("R");else o[1]="R"}
+    o.forEach(t=>{if(t in used)used[t]++});
+    g.map.push(sample(g,o,o.length));prev=o;
+  }
+  g.map.push(["B"]);g.layer=0;g.path=[];g.yearSubs=0;
+}
+async function applyTwist(g){
+  g.hairCap=100;g.twist=g.year>=2?g.plan[g.year-2]:null;if(!g.twist)return;
+  const T=TWISTS[g.twist];let extra="";
+  if(g.twist==="swap"){const old=g.adv;g.adv=pick(g,Object.keys(ADVISORS).filter(k=>k!==old));extra=`<br><br>${esc(ADVISORS[old].n)} → <b>${esc(ADVISORS[g.adv].n)}</b>：${esc(ADVISORS[g.adv].d)}。`}
+  if(g.twist==="gptwipe"){g.papers.forEach(p=>p.peak*=.6);g.idea=0;g.exp=0;g.review.forEach(p=>p.p=clamp(p.p-.15,.05,.95))}
+  if(g.twist==="sick"){g.hairCap=75;g.hair=Math.min(g.hair,75)}
+  await modal({kicker:`博${g.year} · 年度变故`,title:T.n,body:esc(T.d)+extra,choices:[{label:T.good?"太好了":"知道了",sub:"本年有效"}]});
+  say(g,`年度变故：${T.n}`);
 }
 async function chooseNode(j){
   const g=G;if(busy||!g||g.over||screen!=="map")return;const type=g.map[g.layer][j];if(!type)return;
   busy=true;g.path[g.layer]=j;
-  if(has(g,"mole")){topRival(g).papers.forEach(p=>p.rate*=.92)}
+  if(has(g,"mole")){topRival(g).papers.forEach(p=>p.peak*=.94)}
   if(type==="W"||type==="D")return startWork(g,type);
   if(type==="B")return boss(g);
   await resolveReviews(g,false);
@@ -435,34 +555,36 @@ function afterNode(g){g.layer++;screen="map";busy=false;checkTitles(g);render()}
 /* ---------- 打牌节点 ---------- */
 function startWork(g,type){
   g.work={type,turns:type==="D"?3:2,t:0};
-  g.drawPile=sample(g,g.deck,g.deck.length);g.discard=[];g.exhaust=[];g.hand=[];g.carry=0;
-  if(has(g,"code"))g.exp++;
+  g.drawPile=sample(g,g.deck,g.deck.length);g.discard=[];g.hand=[];g.carry=0;g.gptUses=0;
+  if(has(g,"code"))g.exp++;if(has(g,"notebook"))g.idea++;if(has(g,"overleaf"))g.wri++;
   return startTurnW(g);
 }
 async function startTurnW(g){
   busy=true;g.work.t++;
   await resolveReviews(g,false);
-  g.kbdUsed=false;g.iceUsed=false;g.flow=false;g.hot=false;g.ranExp=false;g.turnPlays=0;g.turnDraws=0;
-  g.energy=3+(advOn(g,"push")?1:0)+(has(g,"cafe")?1:0)+(g.work.type==="D"?1:0)+g.carry;g.carry=0;
-  if(advOn(g,"biz")&&g.work.t===1){g.energy=Math.max(1,g.energy-1);g.exp++;g.money+=6;say(g,"被拉去做横向：精力 -1，实验 +1，经费 +6。")}
-  if(advOn(g,"ap"))g.wri++;
+  g.kbdUsed=false;g.iceUsed=false;g.flow=0;g.hot=false;g.ranExp=false;g.turnPlays=0;g.extraE=0;
+  let e=3+(g.adv==="push"?1:0)+(has(g,"cafe")?1:0)+(g.work.type==="D"?1:0)+(has(g,"bald")&&g.hair<=30?1:0)+g.carry;g.carry=0;
+  e=Math.min(5,e);
+  if(g.adv==="biz"&&g.work.t===1){e=Math.max(1,e-1);g.exp++;g.money+=6;say(g,"被拉去做横向：精力 -1，实验 +1，经费 +6。")}
+  g.energy=e;g.extraCap=Math.floor(e/2)+(has(g,"redbull")?1:0);
+  if(g.adv==="ap")g.wri++;
   if(has(g,"tonic"))hairAdd(g,4);
-  for(let i=0;i<g.intern;i++)if(g.rnd()<.5)g.exp++;
+  for(let i=0;i<g.intern;i++)if(g.rnd()<(has(g,"hr")?.8:.5))g.exp++;
+  g.exp+=g.next.exp;g.wri+=g.next.wri;const extra=g.next.draw;g.next={exp:0,wri:0,draw:0};
   if(!alive(g))return;
-  draw(g,5+(has(g,"screen")?2:0));
+  draw(g,5+(has(g,"screen")?2:0)+extra,true);g.reshuffles=0;g.turnDraws=0;
   screen="work";busy=false;render();
 }
 function playCard(i){
-  const g=G;if(busy||!g||g.over||screen!=="work")return;const c=g.hand[i];if(!c)return;const d=CARDS[c.id],cost=cardCost(g,c);
-  if(g.energy<cost)return;
-  g.energy-=cost;g.hand.splice(i,1);
-  d.f(g,c);
-  if(c.up&&d.c===0)draw(g,1);
+  const g=G;if(busy||!g||g.over||screen!=="work")return;const c=g.hand[i];if(!c||!playable(g,c))return;
+  const d=CARDS[c.id],u=c.up?1:0,cost=cardCost(g,c),fee=fibFee(g);
+  g.energy-=cost;g.money-=fee;g.hand.splice(i,1);
+  d.f(g,u);
   g.turnPlays++;if(g.turnPlays>g.stats.maxPlays)g.stats.maxPlays=g.turnPlays;
-  if(has(g,"ice")&&cost===0&&!g.iceUsed){g.iceUsed=true;g.energy++}
-  if(has(g,"zotero")&&g.turnPlays%3===0)draw(g,1);
-  if(g.flow&&c.id!=="flow")draw(g,1);
-  (d.x?g.exhaust:g.discard).push(c);
+  if(has(g,"ice")&&cost===0&&!g.iceUsed){g.iceUsed=true;gainE(g,1)}
+  if(has(g,"zotero")&&g.turnPlays%3===0&&g.turnPlays<=9)draw(g,1);
+  if(g.flow>0&&c.id!=="flow"){g.flow--;draw(g,1)}
+  if(d.x){const k=g.deck.indexOf(c);if(k>=0)g.deck.splice(k,1)}else g.discard.push(c);
   checkTitles(g);
   if(!alive(g))return;
   render();
@@ -470,14 +592,14 @@ function playCard(i){
 function submit(v){
   const g=G;if(busy||screen!=="work"||!canAfford(g,v))return;const n=needOf(g,v);
   g.idea-=n.i;g.exp-=n.e;g.wri-=n.w;
-  const p={title:genTitle(g),v,conf:pick(g,CONFS),p:accProb(g,v,0),mult:(g.hot?1.5:1)*advMult(g)*g.nextMult*(v==="oral"&&has(g,"sword")?2:1),due:g.tick+2,rej:0,bonus:0};
-  g.nextMult=1;g.review.push(p);g.buffAcc=0;g.stats.sub++;
-  say(g,`投稿：《${p.title}》→ ${p.conf} ${VENUES[v].tag}，录用率 ${pct(p.p)}，2 回合后出结果。`);render();
+  const p={title:genTitle(g),v,conf:pick(g,CONFS),p:accProb(g,v,0),mult:peakMult(g,v),due:g.tick+2,rej:0,bonus:0};
+  g.nextBonus=0;g.review.push(p);g.buffAcc=0;g.stats.sub++;g.yearSubs++;
+  say(g,`投稿：《${p.title}》→ ${p.conf} ${VENUES[v].tag}，录用率 ${pct(p.p)}，2 回合后出结果。`);checkTitles(g);render();
 }
 function resubmit(i){
   const g=G;if(busy||screen!=="work"||g.wri<1||!g.drawer[i])return;const p=g.drawer.splice(i,1)[0];g.wri--;
-  p.conf=pick(g,CONFS);p.p=accProb(g,p.v,p.bonus);p.due=g.tick+2;g.buffAcc=0;g.review.push(p);
-  say(g,`改投：《${p.title}》→ ${p.conf}，录用率 ${pct(p.p)}。`);render();
+  p.conf=pick(g,CONFS);p.p=accProb(g,p.v,p.bonus);p.due=g.tick+2;g.buffAcc=0;g.review.push(p);g.yearSubs++;
+  say(g,`改投：《${p.title}》→ ${p.conf}，录用率 ${pct(p.p)}。`);checkTitles(g);render();
 }
 function clap(i){const g=G;if(!g||!g.claps[i]||g.claps[i].done)return;g.claps[i].done=true;g.stats.claps++;favAdd(g,has(g,"buddy")?3:1);checkTitles(g);render()}
 async function endTurn(){
@@ -491,7 +613,7 @@ async function endTurn(){
   g.claps=[];
   g.discard.push(...g.hand);g.hand=[];
   g.carry=has(g,"recycle")?Math.min(2,g.energy):0;
-  hairLose(g,(has(g,"chair")?0:2)+(advOn(g,"push")?2:0)+(has(g,"cafe")?2:0)+(g.work.type==="D"?3:0));
+  hairLose(g,(has(g,"chair")?0:3)+(g.adv==="push"?2:0)+(has(g,"cafe")?2:0)+(g.work.type==="D"?3:0));
   const more=g.work.t<g.work.turns;
   await tick(g,more);
   if(!alive(g))return;
@@ -504,13 +626,13 @@ async function endTurn(){
 
 /* ---------- 时间流逝 ---------- */
 async function tick(g,inWork){
-  const k=has(g,"kol")?1.25:1;let my=0;
-  g.papers.forEach(p=>{const d=p.rate*k;p.cites+=d;my+=d;p.rate*=GROW});g.lastGain=my;
-  g.rivals.forEach(r=>{let s=0;r.papers.forEach(p=>{p.cites+=p.rate;s+=p.rate;p.rate*=GROW});r.last=s});
-  g.money+=1+(has(g,"grant")?4:0);
+  g.papers.forEach(p=>{p.cites+=rateOf(g,p,true);p.age++});
+  g.rivals.forEach(r=>r.papers.forEach(p=>{p.cites+=rateOf(g,p,false);p.age++}));
+  if(g.twist!=="freeze")g.money+=1+(has(g,"grant")?3:0);
   if(g.arxiv>0)g.arxiv--;
   g.tick++;
-  for(const r of g.rivals)if(g.rnd()<r.p){r.papers.push({cites:0,rate:r.rate*Math.pow(1.9,g.year-1)});g.claps.push({text:`${r.name}中了一篇${r.tag}`,done:false})}
+  for(const r of g.rivals){const pr=r.p*(g.twist==="genius"&&r.tag==="Oral"?2:1);
+    if(g.rnd()<pr){r.papers.push(mkPaper(g,r.peak*(1+.3*(g.year-1)),false));g.claps.push({text:`${r.name}中了一篇${r.tag}`,done:false})}}
   if(!inWork&&g.claps.length){
     for(const c of g.claps){
       const i=await modal({kicker:"同门中稿",title:c.text,body:"实验室群里已经刷了一排恭喜。",choices:[{label:"鼓掌",sub:`导师好感 +${has(g,"buddy")?3:1}`},{label:"假装没看见",sub:"导师好感 -2"}]});
@@ -530,12 +652,12 @@ async function resolveReviews(g,all){
   for(const p of due){
     if(g.rnd()<.4){
       const c=await modal({kicker:"Rebuttal",title:"Reviewer 2 来了",body:`《${esc(p.title)}》的审稿意见：“缺少与 2014 年某方法的对比，novelty 有限。”`,
-        choices:[{label:"熬夜补实验",sub:"头发 -8，录用率 +15%"},{label:"礼貌地怼回去",sub:"一半概率 +20%，一半概率 -20%"},{label:"不回复",sub:"无变化"}]});
-      if(c===0){hairLose(g,8);p.p=clamp(p.p+.15,.05,.95)}else if(c===1){p.p=clamp(p.p+(g.rnd()<.5?.2:-.2),.05,.95)}
+        choices:[{label:"熬夜补实验",sub:"头发 -8，录用率 +15%"},{label:"礼貌地怼回去",sub:has(g,"lucky")?"锦鲤保佑：录用率 +20%":"一半概率 +20%，一半概率 -20%"},{label:"不回复",sub:"无变化"}]});
+      if(c===0){hairLose(g,8);p.p=clamp(p.p+.15,.05,.95)}else if(c===1){p.p=clamp(p.p+(has(g,"lucky")||g.rnd()<.5?.2:-.2),.05,.95)}
     }
     if(g.rnd()<p.p){
-      publish(g,p);say(g,`录用：《${p.title}》`);
-      await modal({kicker:`${p.conf} ${VENUES[p.v].tag} · Accept`,title:"中了。同门为你鼓掌",body:`《${esc(p.title)}》被录用，开始涨引用（+${(VENUES[p.v].rate*p.mult).toFixed(1)}/回合）。奖学金到账，经费 +${VENUES[p.v].money}。`,choices:[{label:"发朋友圈",sub:""}]});
+      publish(g,p);const np=g.papers[g.papers.length-1];say(g,`录用：《${p.title}》`);
+      await modal({kicker:`${p.conf} ${VENUES[p.v].tag} · Accept`,title:np.hit?"中了，而且是爆款":"中了。同门为你鼓掌",body:`《${esc(p.title)}》被录用。引用会先涨后落，预计高峰约 +${np.peak.toFixed(1)}/回合。奖学金到账，经费 +${VENUES[p.v].money}。`,choices:[{label:"发朋友圈",sub:""}]});
     }else{
       g.stats.rej++;p.rej++;p.bonus+=.15;g.drawer.push(p);say(g,`被拒：《${p.title}》`);
       await modal({kicker:`${p.conf} ${VENUES[p.v].tag} · Reject`,title:"拒稿",body:`《${esc(p.title)}》被拒。稿子进了抽屉，打牌时花 1 份稿子就能改投，录用率 +15%。`,choices:[{label:"知道了",sub:""}]});
@@ -552,38 +674,54 @@ function alive(g){
 /* ---------- 非打牌节点 ---------- */
 async function boss(g){
   await resolveReviews(g,true);
+  if(has(g,"snitch")){const r=topRival(g);r.papers.forEach(p=>p.cites*=.9);say(g,`举报信寄出，${r.name}的引用被核减了。`)}
   const c=Math.round(total(g.papers)),t=target(g);
   if(c<t){await modal({kicker:`博${g.year} · 年度考核`,title:"没达标",body:`考核要求总引用 ${t}，你只有 ${c}。`,choices:[{label:"收拾工位",sub:""}]});return finish(g,"fail")}
-  if(g.hair<=10)g.stats.baldPass=true;
-  const first=g.rivals.every(r=>total(r.papers)<=total(g.papers));
-  g.money+=20;g.stats.yc.push(c);
-  await modal({kicker:`博${g.year} · 年度考核`,title:"通过",body:`总引用 ${c}，要求 ${t}。经费 +20。${first?"你是实验室引用第一，额外奖励一件遗物。":"你不是实验室第一，没有额外奖励。"}`,choices:[{label:"继续",sub:""}]});
+  if(g.hair<=10)g.stats.baldPass=true;if(g.deck.length<=6)g.stats.thinPass=true;
+  const first=g.rivals.every(r=>total(r.papers)<=total(g.papers)),bonus=20+(has(g,"ta")?30:0);
+  g.money+=bonus;g.stats.yc.push(c);
+  await modal({kicker:`博${g.year} · 年度考核`,title:"通过",body:`总引用 ${c}，要求 ${t}。经费 +${bonus}。${first?"你是实验室引用第一，额外奖励一件遗物。":"你不是实验室第一，没有额外奖励。"}`,choices:[{label:"继续",sub:""}]});
   if(first)await offerRelic(g,3,"实验室一哥","导师给你批了设备","选一件遗物。");
   checkTitles(g);
   if(g.year>=YEARS)return finish(g,"grad");
   g.year++;
-  if(advOn(g,"ap")&&g.year>=3&&g.rnd()<.25){g.advOn=false;g.fav=Math.max(g.fav,50);
-    await modal({kicker:"突发",title:"导师非升即走了",body:"新晋 AP 没过考核，去了业界。你被转给系主任代管，每回合帮写稿子的加成消失。",choices:[{label:"祝老师前程似锦",sub:""}]})}
+  await applyTwist(g);
   genYear(g);screen="map";busy=false;render();
 }
 async function rest(g){
-  const i=await modal({kicker:"放假",title:"难得的一周假期",body:"选一件事做。",choices:[{label:"睡三天",sub:"头发 +30"},{label:"精读一张牌",sub:"升级牌库里的一张牌：费用 -1；0 费牌改为多抽 1 张"},{label:"陪导师吃饭",sub:"导师好感 +15"}]});
-  if(i===0)hairAdd(g,30);else if(i===2)favAdd(g,15);
-  else{const cs=g.deck.filter(c=>!c.up);if(!cs.length){hairAdd(g,30);return}
-    const j=await modal({kicker:"升级",title:"精读哪一张？",body:"",choices:cs.map(c=>({label:CARDS[c.id].n,sub:CARDS[c.id].d}))});cs[j].up=true;say(g,`升级：${CARDS[cs[j].id].n}+`)}
+  const i=await modal({kicker:"放假",title:"难得的一周假期",body:"选一件事做。",choices:[{label:"睡三天",sub:"头发 +30"},{label:"精读一张牌",sub:"升级牌库里的一张牌，每张牌升级后的效果不同"},{label:"陪导师吃饭",sub:"导师好感 +15"}]});
+  if(i===2){favAdd(g,15);g.restHair=0}
+  else if(i===1){g.restHair=0;const cs=g.deck.filter(c=>!c.up);if(!cs.length){hairAdd(g,30);return}
+    const j=await modal({kicker:"升级",title:"精读哪一张？",body:"",choices:cs.map(c=>({label:`${CARDS[c.id].n} → ${CARDS[c.id].n}+`,sub:`费用 ${CARDS[c.id].c[0]}→${CARDS[c.id].c[1]}。${CARDS[c.id].d(1)}`}))});cs[j].up=true;say(g,`升级：${CARDS[cs[j].id].n}+`)}
+  else{hairAdd(g,30);g.restHair++;
+    if(g.restHair>=2){g.restHair=0;g.stats.filial=true;g.fav=Math.max(1,g.fav-8);
+      await modal({kicker:"导师发来一条微信",title:"“忠孝不能两全。”",body:"他没有再说别的。导师好感 -8。",choices:[{label:"已读不回",sub:""}]});checkTitles(g)}}
 }
 async function shop(g){
-  const items=[...sample(g,POOL,3).map(id=>({kind:"card",id,price:18+Math.floor(g.rnd()*14)})),...sample(g,freeRelics(g),2).map(id=>({kind:"relic",id,price:90})),{kind:"remove",price:25+10*g.removes},{kind:"tonic",price:15}];
-  for(let guard=0;guard<12;guard++){
-    const can=items.filter(x=>!x.sold&&x.price<=g.money&&(x.kind!=="remove"||g.deck.length>5));
-    const lab=x=>x.kind==="card"?{label:`${CARDS[x.id].n} · ${x.price} 经费`,sub:`${SUIT[CARDS[x.id].s]} 费用 ${CARDS[x.id].c}。${CARDS[x.id].d}`}:x.kind==="relic"?{label:`${RELICS[x.id].n} · ${x.price} 经费`,sub:"遗物。"+RELICS[x.id].d}:x.kind==="remove"?{label:`删一张牌 · ${x.price} 经费`,sub:"从牌库永久移除一张牌，让好牌来得更快"}:{label:`生发水 · ${x.price} 经费`,sub:"头发 +20"};
-    const rest=items.filter(x=>!x.sold&&!can.includes(x)).map(x=>lab(x).label).join("、");
-    const i=await modal({kicker:"二手群",title:`你有 ${g.money} 经费`,body:rest?`买不起：${esc(rest)}`:"",choices:[...can.map(lab),{label:"离开",sub:""}]});
+  const k=(has(g,"discount")?.75:1)*(g.twist==="freeze"?1.5:1),P=x=>Math.round(x*k);
+  let removed=0;const rmBase=30+15*g.removes+10*(g.year-1);
+  const items=[...sample(g,POOL,3).map(id=>({kind:"card",id,price:P(18+Math.floor(g.rnd()*14))})),...sample(g,freeRelics(g),2).map(id=>({kind:"relic",id,price:P(95+12*(g.year-1))})),
+    {kind:"intern",price:P(45+15*g.intern)},{kind:"up",price:P(35)},{kind:"remove",price:P(rmBase)},{kind:"tonic",price:P(15)}];
+  for(let guard=0;guard<14;guard++){
+    const live=items.filter(x=>!x.sold&&(x.kind!=="remove"||g.deck.length>4)&&(x.kind!=="up"||g.deck.some(c=>!c.up)));
+    const can=live.filter(x=>x.price<=g.money);
+    const lab=x=>x.kind==="card"?{label:`${CARDS[x.id].n} · ${x.price} 经费`,sub:`${SUIT[CARDS[x.id].s]} 费用 ${CARDS[x.id].c[0]}。${CARDS[x.id].d(0)}`}
+      :x.kind==="relic"?{label:`${RELICS[x.id].n} · ${x.price} 经费`,sub:"遗物。"+RELICS[x.id].d}
+      :x.kind==="intern"?{label:`招一个本科生 · ${x.price} 经费`,sub:`本局此后每回合 ${has(g,"hr")?80:50}% 实验 +1。每招一个涨价`}
+      :x.kind==="up"?{label:`请师兄讲一张牌 · ${x.price} 经费`,sub:"升级牌库里的一张牌"}
+      :x.kind==="remove"?{label:`删一张牌 · ${x.price} 经费`,sub:`从牌库永久移除一张牌。每家店最多删 2 张，第二张翻倍；删得越多、年级越高越贵`}
+      :{label:`生发水 · ${x.price} 经费`,sub:"头发 +20"};
+    const no=live.filter(x=>!can.includes(x)).map(x=>lab(x).label).join("、");
+    const i=await modal({kicker:"二手群",title:`你有 ${g.money} 经费`,body:no?`买不起：${esc(no)}`:"",choices:[...can.map(lab),{label:"离开",sub:""}]});
     if(i>=can.length)return;const x=can[i];g.money-=x.price;
     if(x.kind==="card"){x.sold=true;g.deck.push(mk(g,x.id))}
     else if(x.kind==="relic"){x.sold=true;g.relics.push(x.id)}
     else if(x.kind==="tonic"){x.sold=true;hairAdd(g,20)}
-    else{const j=await modal({kicker:"删牌",title:"删掉哪一张？",body:"",choices:g.deck.map(c=>({label:cardName(c),sub:CARDS[c.id].d}))});g.deck.splice(j,1);g.removes++;x.price+=10}
+    else if(x.kind==="intern"){g.intern++;x.price=P(45+15*g.intern);say(g,"你招了一个本科生。")}
+    else if(x.kind==="up"){x.sold=true;const cs=g.deck.filter(c=>!c.up);const j=await modal({kicker:"升级",title:"讲哪一张？",body:"",choices:cs.map(c=>({label:`${CARDS[c.id].n} → ${CARDS[c.id].n}+`,sub:`费用 ${CARDS[c.id].c[0]}→${CARDS[c.id].c[1]}。${CARDS[c.id].d(1)}`}))});cs[j].up=true}
+    else{const j=await modal({kicker:"删牌",title:"删掉哪一张？",body:"",choices:g.deck.map(c=>({label:cardName(c),sub:cardDesc(c)}))});g.deck.splice(j,1);g.removes++;removed++;
+      if(removed>=2)x.sold=true;else x.price=P(rmBase)*2}
+    checkTitles(g);
   }
 }
 async function randomEvent(g){
@@ -591,19 +729,21 @@ async function randomEvent(g){
     {t:"导师让你帮忙审稿",b:"“这篇你先看看，周五给我。”",c:[{l:"认真审",s:"头发 -4，导师好感 +10",f:()=>{hairLose(g,4);favAdd(g,10)}},{l:"丢给 GPT",s:"好感 +3；15% 翻车，好感 -15",f:()=>{favAdd(g,g.rnd()<.15?-15:3)}}]},
     {t:"服务器被师弟占满了",b:"8 张卡，全是他的 sweep。",c:[{l:"在群里 @ 他",s:"实验 +1，导师好感 -5",f:()=>{g.exp++;favAdd(g,-5)}},{l:"忍了",s:"头发 -5",f:()=>{hairLose(g,5)}}]},
     {t:"新模型发布，你的方法过时了",b:"某大厂凌晨发了新模型，把你的 baseline 全刷了。",c:[{l:"重跑对比实验",s:"实验 -1（没有则头发 -6）",f:()=>{if(g.exp>0)g.exp--;else hairLose(g,6)}},{l:"改标题，加上“基于大模型的”",s:"稿子 -1（没有则头发 -6）",f:()=>{if(g.wri>0)g.wri--;else hairLose(g,6)}}]},
-    {t:"大厂实习 offer",b:"HR 说有算力，随便用。",c:[{l:"偷偷去",s:"实验 +2，经费 +25，导师好感 -15",f:()=>{g.exp+=2;g.money+=25;favAdd(g,-15)}},{l:"婉拒",s:"导师好感 +5",f:()=>{favAdd(g,5)}}]},
-    {t:"你的科研吐槽帖火了",b:"一万个赞，评论区全是同行。",c:[{l:"顺势宣传论文",s:"所有论文引用 +10%，头发 -4",f:()=>{g.papers.forEach(p=>p.cites*=1.1);hairLose(g,4)}},{l:"删帖保平安",s:"导师好感 +3",f:()=>{favAdd(g,3)}}]},
+    {t:"大厂实习 offer",b:"HR 说有算力，随便用。导师不知道。",c:[{l:"悄悄去",s:"实验 +2，经费 +25；30% 被发现，导师好感 -20",f:()=>{g.exp+=2;g.money+=25;g.stats.moon++;if(g.rnd()<.3){g.stats.moonCaught++;favAdd(g,-20);say(g,"导师刷到了你的入职合影。")}}},{l:"婉拒",s:"导师好感 +5",f:()=>{favAdd(g,5)}},{l:"把“悄悄实习”加入牌库",s:"以后每次打出：经费 +14，实验 +1，20% 被发现",f:()=>{g.deck.push(mk(g,"moon"))}}]},
+    {t:"你的科研吐槽帖火了",b:"一万个赞，评论区全是同行。",c:[{l:"顺势宣传论文",s:"所有论文立刻多涨 2 回合引用，头发 -4",f:()=>{g.papers.forEach(p=>p.cites+=2*rateOf(g,p,true));hairLose(g,4)}},{l:"删帖保平安",s:"导师好感 +3",f:()=>{favAdd(g,3)}}]},
     {t:"家里人问什么时候毕业",b:"“你表弟都当上组长了。”",c:[{l:"快了快了",s:"头发 -6",f:()=>{hairLose(g,6)}},{l:"要点生活费",s:"经费 +20，头发 -10",f:()=>{g.money+=20;hairLose(g,10)}}]},
     {t:"组里聚餐",b:"导师请客，今天不谈工作。",c:[{l:"多吃点",s:"头发 +8",f:()=>{hairAdd(g,8)}},{l:"敬导师一杯",s:"导师好感 +8",f:()=>{favAdd(g,8)}}]},
     {t:"导师路过你的工位",b:"“我有个想法，你试一下，很简单。”",c:[{l:"试一下",s:"点子 +1，导师好感 +4",f:()=>{g.idea++;favAdd(g,4)}},{l:"说手头太忙",s:"导师好感 -6",f:()=>{favAdd(g,-6)}}]},
-    {t:"代码里发现一个 bug",b:"已发表论文的主表可能要重算。",c:[{l:"发勘误",s:"导师好感 -5",f:()=>{favAdd(g,-5)}},{l:"装没看见",s:"30% 被人复现打脸：引用最高的论文速率 -40%",f:()=>{if(g.rnd()<.3){const p=[...g.papers].sort((a,b)=>b.rate-a.rate)[0];if(p)p.rate*=.6}}}]},
-    {t:"二手群有人出设备",b:"“毕业清仓，盲盒 40 一件，不退不换。”",c:[{l:"买一个盲盒",s:"经费 -40，随机得一件遗物（钱不够则无事发生）",f:()=>{const r=freeRelics(g);if(g.money>=40&&r.length){g.money-=40;const k=pick(g,r);g.relics.push(k);say(g,`盲盒开出：${RELICS[k].n}`)}}},{l:"不买",s:"",f:()=>{}}]},
+    {t:"代码里发现一个 bug",b:"已发表论文的主表可能要重算。",c:[{l:"发勘误",s:"导师好感 -5",f:()=>{favAdd(g,-5)}},{l:"装没看见",s:"30% 被人复现打脸：涨得最快的论文峰值 -40%",f:()=>{if(g.rnd()<.3){const p=[...g.papers].sort((a,b)=>rateOf(g,b,true)-rateOf(g,a,true))[0];if(p)p.peak*=.6}}}]},
+    {t:"二手群有人出设备",b:"“毕业清仓，盲盒 50 一件，不退不换。”",c:[{l:"买一个盲盒",s:"经费 -50，随机得一件遗物（钱不够则无事发生）",f:()=>{const r=freeRelics(g);if(g.money>=50&&r.length){g.money-=50;const k=pick(g,r);g.relics.push(k);say(g,`盲盒开出：${RELICS[k].n}`)}}},{l:"不买",s:"",f:()=>{}}]},
     {t:"出差开会",b:"顶会在一个海边城市。",c:[{l:"认真听报告",s:"点子 +1，导师好感 +3",f:()=>{g.idea++;favAdd(g,3)}},{l:"去海边",s:"头发 +15",f:()=>{hairAdd(g,15)}}]},
-    {t:"师姐要毕业了",b:"她把读博心得写成了一份文档。",c:[{l:"讨一份",s:"随机升级牌库里的一张牌",f:()=>{const cs=g.deck.filter(c=>!c.up);if(cs.length){const c=pick(g,cs);c.up=true;say(g,`升级：${CARDS[c.id].n}+`)}}},{l:"帮她搬家",s:"经费 +15",f:()=>{g.money+=15}}]}
+    {t:"师姐要毕业了",b:"她把读博心得写成了一份文档。",c:[{l:"讨一份",s:"随机升级牌库里的一张牌",f:()=>{const cs=g.deck.filter(c=>!c.up);if(cs.length){const c=pick(g,cs);c.up=true;say(g,`升级：${CARDS[c.id].n}+`)}}},{l:"帮她搬家",s:"经费 +15",f:()=>{g.money+=15}}]},
+    {t:"隔壁组挖你",b:"“来我们这儿，算力管够，就是导师比较凶。”",c:[{l:"拿这个去跟导师谈",s:"一半概率导师好感 +15，一半概率 -15",f:()=>{favAdd(g,g.rnd()<.5?15:-15)}},{l:"婉拒",s:"无事发生",f:()=>{}}]},
+    {t:"你的论文被一个大 V 转了",b:"他只写了三个字：“有点东西。”",c:[{l:"在评论区疯狂互动",s:"引用最多的一篇论文峰值 +25%，头发 -3",f:()=>{const p=[...g.papers].sort((a,b)=>b.cites-a.cites)[0];if(p)p.peak*=1.25;hairLose(g,3)}},{l:"截图发给导师",s:"导师好感 +6",f:()=>{favAdd(g,6)}}]}
   ];
   const e=pick(g,EV);
   const i=await modal({kicker:"奇遇",title:e.t,body:e.b,choices:e.c.map(x=>({label:x.l,sub:x.s}))});
-  e.c[i].f();
+  e.c[i].f();checkTitles(g);
 }
 
 /* ---------- 结局 ---------- */
@@ -613,10 +753,10 @@ function finish(g,kind){
   const rank=board.findIndex(x=>x.name==="你")+1;
   const title=kind==="bald"?"秃然离场":kind==="fired"?"被导师劝退":kind==="fail"?(g.year<YEARS?"中期分流":"延毕战神"):rank===1?"实验室一哥":"平平无奇毕业生";
   const stamp=kind==="bald"?"退学":kind==="fired"?"劝退":kind==="fail"?(g.year<YEARS?"分流":"延毕"):"毕业";
-  const beat=clamp(100*(1-Math.exp(-cites/1200))*(kind==="grad"?1:.7),0,99.9);
+  const beat=clamp(100*(1-Math.exp(-cites/(TARGETS[4]*.7)))*(kind==="grad"?1:.7),0,99.9);
   g.over={kind,title,stamp,cites,h,rank,board,beat:beat.toFixed(1),year:g.year};
   checkTitles(g,g.over);
-  if(!best||cites>best.cites){best={cites,title,label:g.label};try{localStorage.setItem("phd-rogue-best2",JSON.stringify(best))}catch(e){}}
+  if(!best||cites>best.cites){best={cites,title,label:g.label};try{localStorage.setItem("phd-rogue-best3",JSON.stringify(best))}catch(e){}}
   screen="end";busy=false;g.work=null;render();
 }
 
@@ -624,7 +764,9 @@ function finish(g,kind){
 const $app=document.getElementById("app"),$modal=document.getElementById("modal");
 function render(){
   if(typeof window!=="undefined"&&window.__bot)return;
+  const sc=document.querySelector(".plist"),top=sc?sc.scrollTop:0;
   $app.innerHTML=screen==="home"?viewHome():screen==="end"?viewEnd():viewPlay();
+  const s2=document.querySelector(".plist");if(s2)s2.scrollTop=top;
 }
 function renderModal(){
   if(!modalState){$modal.innerHTML="";return}
@@ -638,41 +780,42 @@ function renderModal(){
 function viewHome(){
   const n=TITLES.filter(t=>owned[t.id]).length;
   return `<section class="panel hero">
-    <div class="kicker">原型 v0.2 · 一局约 15 分钟</div>
+    <div class="kicker">原型 v0.3 · 一局约 15 分钟</div>
     <h1>五年，五次年度考核，<br>比谁的引用数高。</h1>
-    <p>你是一名 CS / AI 方向的博士生。每年沿着路线图选节点：在工位打牌攒论文，去二手群淘遗物，放假养头发。年底总引用不达标就出局。</p>
+    <p>你是一名 CS / AI 方向的博士生。每年沿着路线图选节点：在工位打牌攒论文，去二手群淘遗物，放假养头发。年底总引用不达标就出局。博 2 起每年还有一条变故，专治各种套路。</p>
     <div class="row" style="margin-top:14px">
       <button class="btn" data-a="daily">今日种子</button>
       <button class="btn ghost" data-a="rand">随机开局</button>
       ${best?`<span class="small muted num">个人最佳：${best.cites} 引用（${esc(best.title)}）</span>`:""}
     </div>
-    <p class="small muted">今日种子：当天所有人面对同一组导师、遗物和路线图，只比引用数。</p>
+    <p class="small muted">今日种子：当天所有人面对同一组导师、遗物、路线图和变故，只比引用数。</p>
   </section>
   <section class="panel"><div class="rules">
-    <div><b>打牌</b>每回合 3 点精力，抽 5 张。读文献出点子，跑实验出实验，写论文出稿子。</div>
-    <div><b>投稿</b>凑齐材料就能投，2 回合后出结果。水会好中引用低，Oral 难中引用高。</div>
-    <div><b>引用</b>论文每回合涨引用，速率每回合再涨 6%。引用是考核门槛，也是最终分数。</div>
-    <div><b>路线</b>每年 6 个节点加一次考核。节点类型自己选，打牌节点才能产出论文。</div>
-    <div><b>构筑</b>收工拿新牌，遗物改规则。过牌、卖头发、灌水、憋大招，都能凑出离谱组合。</div>
-    <div><b>鼓掌</b>同门中稿要鼓掌，不然导师觉得你不合群。年底引用第一还有额外遗物。</div>
+    <div><b>打牌</b>每回合 3 点精力，抽 5 张，自然掉 3 点头发。额外精力每回合有上限，弃牌堆每回合只能洗回一次。</div>
+    <div><b>投稿</b>凑齐点子、实验、稿子就能投，2 回合后出结果。水会好中引用低，Oral 难中引用高。</div>
+    <div><b>引用</b>每篇论文的引用先涨后落，峰值和寿命各不相同，偶尔出爆款。想一直达标就得一直发。</div>
+    <div><b>消耗</b>写着“消耗”的牌打出后从牌库永久移除。</div>
+    <div><b>流派</b>过牌、卖头发、花好感、砸经费、灌水、憋大招、使阴招，各有各的牌和遗物。</div>
+    <div><b>变故</b>导师换人、领域被冲烂、经费紧张……开年公布，全年有效。</div>
   </div></section>
   <section class="panel"><div class="kicker">称号墙 · 已解锁 ${n}/${TITLES.length}</div>
     <div class="titles">${TITLES.map(t=>`<div class="title ${owned[t.id]?"on":""}"><b>${esc(t.n)}</b>${owned[t.id]?esc(t.d):"？？？"}</div>`).join("")}</div>
   </section>`;
 }
 function statusView(g){
-  const adv=ADVISORS[g.adv],c=Math.round(total(g.papers)),t=target(g),w=g.work;
+  const adv=ADVISORS[g.adv],c=Math.round(total(g.papers)),t=target(g),w=g.work,T=g.twist?TWISTS[g.twist]:null,fee=w?fibFee(g):0;
   return `<section class="panel status">
     <div class="row between"><h2>博${g.year}${w?` · ${NODES[w.type].n} 第 ${w.t}/${w.turns} 回合`:" · 选下一个节点"}</h2>
-      <span class="row"><span class="small muted">${esc(adv.n)}${g.advOn?"":"（已离职）"}</span><button class="btn ghost sm" data-a="bag">牌库与遗物</button></span></div>
-    <div class="goal ${c>=t?"done":""}"><div class="row between small"><span>本年考核：总引用 <b class="num">${c}</b> / ${t}</span><span class="muted num">${c>=t?"已达标":`还差 ${t-c}`} · 你每回合 <span class="up">+${rateSum(g.papers).toFixed(1)}</span></span></div><div class="bar"><i style="width:${clamp(c/t*100,0,100)}%"></i></div></div>
+      <span class="row"><span class="small muted" title="${esc(adv.d)}">${esc(adv.n)}</span><button class="btn ghost sm" data-a="bag">牌库与遗物</button></span></div>
+    ${T?`<div class="twist ${T.good?"good":""}"><b>本年变故 · ${esc(T.n)}</b>${esc(T.d)}</div>`:""}
+    <div class="goal ${c>=t?"done":""}"><div class="row between small"><span>本年考核：总引用 <b class="num">${c}</b> / ${t}</span><span class="muted num">${c>=t?"已达标":`还差 ${t-c}`} · 你每回合 <span class="up">+${rateSum(g,g.papers,true).toFixed(1)}</span></span></div><div class="bar"><i style="width:${clamp(c/t*100,0,100)}%"></i></div></div>
     <div class="meters">
-      <div class="meter ${g.hair<=30?"low":""}"><span class="num">头发 ${Math.max(0,Math.round(g.hair))}</span><div class="bar"><i style="width:${clamp(g.hair,0,100)}%"></i></div></div>
+      <div class="meter ${g.hair<=30?"low":""}"><span class="num">头发 ${Math.max(0,Math.round(g.hair))}${g.hairCap<100?` / 上限 ${g.hairCap}`:""}</span><div class="bar"><i style="width:${clamp(g.hair,0,100)}%"></i></div></div>
       <div class="meter fav ${g.fav<=20?"low":""}"><span class="num">导师好感 ${Math.max(0,Math.round(g.fav))}</span><div class="bar"><i style="width:${clamp(g.fav,0,100)}%"></i></div></div>
     </div>
     <div class="tokens num">
-      ${w?`<span class="tok en">精力<b>${g.energy}</b></span>`:""}<span class="tok">点子<b>${g.idea}</b></span><span class="tok">实验<b>${g.exp}</b></span><span class="tok">稿子<b>${g.wri}</b></span><span class="tok">经费<b>${g.money}</b></span>
-      ${g.buffAcc?`<span class="tok buff">下次录用 +${pct(g.buffAcc)}</span>`:""}${g.hot?`<span class="tok buff">热点 ×1.5</span>`:""}${g.nextMult>1?`<span class="tok buff">憋大招 ×${g.nextMult.toFixed(2)}</span>`:""}${g.arxiv>0?`<span class="tok buff">arXiv 保护 ${g.arxiv}</span>`:""}${g.flow?`<span class="tok buff">心流中</span>`:""}${g.intern?`<span class="tok buff">本科生 ×${g.intern}</span>`:""}
+      ${w?`<span class="tok en">精力<b>${g.energy}</b></span><span class="tok buff">额外精力 ${g.extraE}/${g.extraCap}</span>`:""}<span class="tok">点子<b>${g.idea}</b></span><span class="tok">实验<b>${g.exp}</b></span><span class="tok">稿子<b>${g.wri}</b></span><span class="tok">经费<b>${g.money}</b></span>
+      ${fee?`<span class="tok buff">下一张牌扣 ${fee} 经费</span>`:""}${g.buffAcc?`<span class="tok buff">下次录用 +${pct(g.buffAcc)}</span>`:""}${g.hot?`<span class="tok buff">热点 ×1.5</span>`:""}${g.nextBonus>0?`<span class="tok buff">憋大招 +${pct(g.nextBonus)}</span>`:""}${g.arxiv>0?`<span class="tok buff">arXiv 保护 ${g.arxiv}</span>`:""}${g.flow>0?`<span class="tok buff">心流 还能抽 ${g.flow}</span>`:""}${g.intern?`<span class="tok buff">本科生 ×${g.intern}</span>`:""}${g.next.exp||g.next.wri||g.next.draw?`<span class="tok buff">下回合：${[g.next.exp?`实验 +${g.next.exp}`:"",g.next.wri?`稿子 +${g.next.wri}`:"",g.next.draw?`多抽 ${g.next.draw}`:""].filter(Boolean).join("，")}</span>`:""}
     </div>
   </section>`;
 }
@@ -685,16 +828,18 @@ function trackView(g){
       return `<div class="node ${i===g.layer&&g.path[i]===j?"took":""} ${t==="B"?"boss":""}">${inner}</div>`}).join("")}</div>`).join("")}</div>
   </section>`;
 }
+function paperRow(g,p){const r=rateOf(g,p,true),rising=p.age<p.mu;
+  return `<div class="paper"><span class="t">${p.hit?`<span class="chip hit">爆款</span>`:""}<span class="chip ${p.v}">${p.conf?esc(p.conf)+" ":""}${VENUES[p.v].tag}</span>${esc(p.title)}</span><span class="c num"><b>${Math.round(p.cites)}</b><br><span class="${rising?"up":"down"}">+${r.toFixed(1)}/回合 ${rising?"↑":"↓"}</span></span></div>`}
 function labView(g){
   const myC=Math.round(total(g.papers));
-  const board=[{name:"你",c:myC,me:true,n:g.papers.length,up:rateSum(g.papers)},...g.rivals.map(r=>({name:r.name,c:Math.round(total(r.papers)),n:r.papers.length,up:rateSum(r.papers)}))].sort((a,b)=>b.c-a.c);
-  const mx=Math.max(1,...board.map(b=>b.c)),papers=[...g.papers].sort((a,b)=>b.cites-a.cites);
+  const board=[{name:"你",c:myC,me:true,n:g.papers.length,up:rateSum(g,g.papers,true)},...g.rivals.map(r=>({name:r.name,c:Math.round(total(r.papers)),n:r.papers.length,up:rateSum(g,r.papers,false)}))].sort((a,b)=>b.c-a.c);
+  const mx=Math.max(1,...board.map(b=>b.c)),papers=[...g.papers].sort((a,b)=>rateOf(g,b,true)-rateOf(g,a,true));
+  const rows=[...g.review.map(p=>`<div class="paper"><span class="t"><span class="chip rev">在审</span>${esc(p.title)}</span><span class="c muted num">录用率 ${pct(p.p)}<br>${Math.max(1,p.due-g.tick)} 回合后出结果</span></div>`),
+    ...g.drawer.map((p,i)=>`<div class="paper"><span class="t"><span class="chip rev">被拒 ${p.rej} 次</span>${esc(p.title)}</span><span class="c"><button class="btn ghost sm" data-a="resub:${i}" ${g.wri<1||busy||screen!=="work"?"disabled":""}>改投（稿子 1）${pct(accProb(g,p.v,p.bonus))}</button></span></div>`),
+    ...(ui.fold?papers.slice(0,3):papers).map(p=>paperRow(g,p))];
   return `<section class="cols">
-    <div class="panel"><div class="kicker">我的论文 · h-index <b class="num">${hIndex(g.papers)}</b></div>
-      ${papers.length||g.review.length||g.drawer.length?"":`<p class="muted small">还没有论文。在打牌节点凑齐点子、实验和稿子就能投稿。</p>`}
-      ${g.review.map(p=>`<div class="paper"><span class="t"><span class="chip rev">在审</span>${esc(p.title)}</span><span class="c muted num">录用率 ${pct(p.p)}<br>${Math.max(1,p.due-g.tick)} 回合后出结果</span></div>`).join("")}
-      ${g.drawer.map((p,i)=>`<div class="paper"><span class="t"><span class="chip rev">被拒 ${p.rej} 次</span>${esc(p.title)}</span><span class="c"><button class="btn ghost sm" data-a="resub:${i}" ${g.wri<1||busy||screen!=="work"?"disabled":""}>改投（稿子 1）${pct(accProb(g,p.v,p.bonus))}</button></span></div>`).join("")}
-      ${papers.map(p=>`<div class="paper"><span class="t"><span class="chip ${p.v}">${p.conf?esc(p.conf)+" ":""}${VENUES[p.v].tag}</span>${esc(p.title)}</span><span class="c num"><b>${Math.round(p.cites)}</b><br><span class="up">+${p.rate.toFixed(1)}/回合</span></span></div>`).join("")}
+    <div class="panel"><div class="row between"><div class="kicker">我的论文 ${papers.length} 篇 · h-index <b class="num">${hIndex(g.papers)}</b> · 按当前涨速排序</div>${papers.length>3?`<button class="btn ghost sm" data-a="fold">${ui.fold?`展开全部`:"只看前 3"}</button>`:""}</div>
+      ${rows.length?`<div class="plist">${rows.join("")}</div>`:`<p class="muted small">还没有论文。在打牌节点凑齐点子、实验和稿子就能投稿。</p>`}
     </div>
     <div class="panel"><div class="kicker">实验室引用榜 · 年底第一拿遗物</div>
       <div class="lb" style="margin-top:8px">${board.map(b=>`<div class="lb-row ${b.me?"me":""}"><div class="top"><span>${esc(b.name)} <span class="muted">${b.n} 篇</span></span><span class="num">${b.c} <span class="up">+${b.up.toFixed(1)}/回合</span></span></div><div class="bar"><i style="width:${b.c/mx*100}%"></i></div></div>`).join("")}</div>
@@ -704,7 +849,7 @@ function labView(g){
 }
 function cardView(g,c,i){
   const d=CARDS[c.id],cost=cardCost(g,c),idx=`<b class="num">${cost}</b><i>${SUIT[d.s]}</i>`;
-  return `<button class="pc s-${d.s} ${c.up?"up":""}" data-a="play:${i}" ${g.energy<cost||busy?"disabled":""}>
+  return `<button class="pc s-${d.s} ${c.up?"up":""}" data-a="play:${i}" ${!playable(g,c)||busy?"disabled":""}>
     <span class="idx">${idx}</span><span class="art">${artOf(c)}</span><b class="nm">${esc(cardName(c))}</b><span class="ds">${esc(cardDesc(c))}</span><span class="idx br">${idx}</span></button>`;
 }
 function viewPlay(){
@@ -712,19 +857,19 @@ function viewPlay(){
   if(screen==="map")return statusView(g)+trackView(g)+labView(g);
   const pend=g.claps.map((c,i)=>({c,i})).filter(x=>!x.c.done);
   return (pend.length?`<section class="alert" role="alert">${pend.map(x=>`<div><span>${esc(x.c.text)}，全组都在鼓掌</span><button data-a="clap:${x.i}">鼓掌</button></div>`).join("")}</section>`:"")
-  +statusView(g)+labView(g)+`
-  <section class="panel"><div class="kicker">投稿 · 2 回合后出结果</div>
-    <div class="venues" style="margin-top:8px">${["ws","main","oral"].map(v=>{const V=VENUES[v],n=needOf(g,v);return `<button class="venue" data-a="submit:${v}" ${canAfford(g,v)&&!busy?"":"disabled"}>
-      <b>${V.name}</b><span>点子 ${n.i} · 实验 ${n.e} · 稿子 ${n.w}</span><span class="num">录用率 ${pct(accProb(g,v,0))} · 引用 +${(V.rate*(g.hot?1.5:1)*advMult(g)*g.nextMult*(v==="oral"&&has(g,"sword")?2:1)).toFixed(1)}/回合</span></button>`}).join("")}</div>
-  </section>
-  <section class="panel"><div class="row between"><div class="kicker">手牌 · 牌堆 ${g.drawPile.length} · 弃牌 ${g.discard.length}${g.exhaust.length?` · 消耗 ${g.exhaust.length}`:""} · 本回合已出 ${g.turnPlays} 张</div>
+  +statusView(g)+`
+  <section class="panel"><div class="row between"><div class="kicker">手牌 ${g.hand.length} · 牌堆 ${g.drawPile.length} · 弃牌 ${g.discard.length} · 本回合已出 ${g.turnPlays} 张${g.reshuffles?" · 弃牌堆已洗回":""}</div>
       <button class="btn" data-a="end" ${busy?"disabled":""}>结束回合${pend.length?`（${pend.length} 人没鼓掌）`:""}</button></div>
     <div class="hand" style="margin-top:10px">${g.hand.map((c,i)=>cardView(g,c,i)).join("")||`<span class="muted small">手牌打完了。</span>`}</div>
-  </section>`+trackView(g);
+  </section>
+  <section class="panel"><div class="kicker">投稿 · 2 回合后出结果</div>
+    <div class="venues" style="margin-top:8px">${["ws","main","oral"].map(v=>{const V=VENUES[v],n=needOf(g,v);return `<button class="venue" data-a="submit:${v}" ${canAfford(g,v)&&!busy?"":"disabled"}>
+      <b>${V.name}</b><span>点子 ${n.i} · 实验 ${n.e} · 稿子 ${n.w}</span><span class="num">录用率 ${pct(accProb(g,v,0))} · 引用高峰约 +${(V.peak*peakMult(g,v)).toFixed(1)}/回合</span></button>`}).join("")}</div>
+  </section>`+labView(g)+trackView(g);
 }
 function bagHtml(g){
-  const m={};g.deck.forEach(c=>{const k=cardName(c);m[k]=(m[k]||0)+1});
-  return `<b>遗物</b><br>${g.relics.map(r=>`${esc(RELICS[r].n)}：<span class="muted">${esc(RELICS[r].d)}</span>`).join("<br>")||"无"}<br><br><b>牌库（${g.deck.length} 张）</b><br>${Object.keys(m).map(k=>`<span class="mini">${esc(k)} ×${m[k]}</span>`).join("")}<br><br><span class="muted small">花色：♠ 科研　♦ 写作　♣ 人脉　♥ 养生　★ 阴招</span>`;
+  const m={};g.deck.forEach(c=>{const k=cardName(c);m[k]=m[k]||{n:0,d:cardDesc(c)};m[k].n++});
+  return `<b>导师</b><br>${esc(ADVISORS[g.adv].n)}：<span class="muted">${esc(ADVISORS[g.adv].d)}</span><br><br><b>遗物（${g.relics.length} 件）</b><br>${g.relics.map(r=>`${esc(RELICS[r].n)}：<span class="muted">${esc(RELICS[r].d)}</span>`).join("<br>")||"无"}${g.intern?`<br>本科生 ×${g.intern}`:""}<br><br><b>牌库（${g.deck.length} 张）</b><br>${Object.keys(m).map(k=>`${esc(k)} ×${m[k].n}：<span class="muted">${esc(m[k].d)}</span>`).join("<br>")}<br><br><span class="muted small">花色：♠ 科研　♦ 写作　♣ 人脉　♥ 养生　★ 阴招</span>`;
 }
 function shareText(){
   const g=G,o=g.over;
@@ -739,9 +884,10 @@ function viewEnd(){
     <div class="big num"><div><b>${o.cites}</b><span>总引用</span></div><div><b>${o.h}</b><span>h-index</span></div><div><b>${o.beat}%</b><span>击败的虚拟博士</span></div></div>
     ${g.newTitles.length?`<div><div class="kicker">本局解锁称号</div><div class="titles">${g.newTitles.map(t=>`<div class="title on"><b>${esc(t.n)}</b>${esc(t.d)}</div>`).join("")}</div></div>`:""}
     <div><div class="kicker">代表作 · 共 ${papers.length} 篇，被拒 ${g.stats.rej} 次</div>
-      ${papers.slice(0,5).map(p=>`<div class="paper"><span class="t"><span class="chip ${p.v}">${p.conf?esc(p.conf)+" ":""}${VENUES[p.v].tag}</span>${esc(p.title)}</span><span class="c num"><b>${Math.round(p.cites)}</b></span></div>`).join("")||`<p class="muted small">一篇都没发出来。</p>`}</div>
+      ${papers.slice(0,5).map(p=>`<div class="paper"><span class="t">${p.hit?`<span class="chip hit">爆款</span>`:""}<span class="chip ${p.v}">${p.conf?esc(p.conf)+" ":""}${VENUES[p.v].tag}</span>${esc(p.title)}</span><span class="c num"><b>${Math.round(p.cites)}</b></span></div>`).join("")||`<p class="muted small">一篇都没发出来。</p>`}</div>
     <div><div class="kicker">实验室引用榜</div><div class="small num" style="margin-top:4px">${o.board.map((b,i)=>`${i+1}. ${esc(b.name)} ${b.c}`).join("　")}</div></div>
-    <div><div class="kicker">这局的构筑</div><div class="small" style="margin-top:4px">${g.relics.map(r=>`<span class="mini">${esc(RELICS[r].n)}</span>`).join("")}</div></div>
+    <div><div class="kicker">这局的构筑</div><div class="small" style="margin-top:4px">${g.relics.map(r=>`<span class="mini">${esc(RELICS[r].n)}</span>`).join("")}${g.intern?`<span class="mini">本科生 ×${g.intern}</span>`:""}</div></div>
+    <div><div class="kicker">遇到的变故</div><div class="small" style="margin-top:4px">${g.plan.slice(0,Math.max(0,o.year-1)).map(k=>`<span class="mini">${esc(TWISTS[k].n)}</span>`).join("")||"无"}</div></div>
   </section>
   <section class="panel"><div class="kicker">战报</div>
     <textarea class="share" id="share-text" readonly>${esc(shareText())}</textarea>
@@ -760,12 +906,13 @@ document.addEventListener("click",e=>{
   else if(a==="node")chooseNode(+arg);
   else if(a==="play")playCard(+arg);else if(a==="submit")submit(arg);else if(a==="resub")resubmit(+arg);
   else if(a==="clap")clap(+arg);else if(a==="end")endTurn();
+  else if(a==="fold"){ui.fold=!ui.fold;render()}
   else if(a==="bag"){if(G&&!busy){busy=true;modal({kicker:"查看",title:"牌库与遗物",body:bagHtml(G),choices:[{label:"关闭",sub:""}]}).then(()=>{busy=false;render()})}}
   else if(a==="copy"){const t=document.getElementById("share-text"),m=document.getElementById("copy-msg");
     try{navigator.clipboard.writeText(t.value).then(()=>{m.textContent="已复制"},()=>{t.select();m.textContent="复制被拦截，文本已选中，请手动复制"})}
     catch(err){t.select();m.textContent="文本已选中，请手动复制"}}
 });
-if(typeof window!=="undefined")window.__api={get G(){return G},get screen(){return screen},get busy(){return busy},newGame,chooseNode,playCard,submit,resubmit,clap,endTurn,canAfford,cardCost,CARDS,VENUES,TITLES,TARGETS,artOf,ARTS};
+if(typeof window!=="undefined")window.__api={get G(){return G},get screen(){return screen},get busy(){return busy},newGame,chooseNode,playCard,submit,resubmit,clap,endTurn,canAfford,cardCost,playable,CARDS,RELICS,VENUES,TITLES,TARGETS,TWISTS,artOf,ARTS};
 render();
 </script>
 </body>
