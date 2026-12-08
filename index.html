@@ -173,10 +173,10 @@ textarea.share{width:100%;min-height:150px;font:inherit;font-size:13px;padding:8
 </style>
 </head>
 <body>
-<div class="band"><div class="band-in"><b>读博肉鸽</b><span>Under review as a prototype · v0.4 · CS / AI 方向</span></div></div>
+<div class="band"><div class="band-in"><b>读博肉鸽</b><span>Under review as a prototype · v0.5 · CS / AI 方向</span></div></div>
 <div class="wrap" id="app">
   <section class="panel hero">
-    <div class="kicker">原型 v0.4</div>
+    <div class="kicker">原型 v0.5</div>
     <h1>五年，五次年度考核，<br>比谁的引用数高。</h1>
     <p>正在加载…</p>
   </section>
@@ -483,6 +483,28 @@ let seen={c:{},r:{},e:{},t:{}};try{const z=JSON.parse(localStorage.getItem("phd-
 function mark(k,id){if(!seen[k][id]){seen[k][id]=1;seen.dirty=true}}
 function saveSeen(){if(!seen.dirty)return;seen.dirty=false;try{localStorage.setItem("phd-rogue-seen",JSON.stringify({c:seen.c,r:seen.r,e:seen.e,t:seen.t}))}catch(e){}}
 function gainRelic(g,k){g.relics[g.relics.length]=k;mark("r",k)}
+/* 咖啡券：每天 3 局免费，之后每局 1 张；局内外援也收券。测试版的广告是模拟的 */
+const FREE_RUNS=3,AD_CAP=10,AID={run:"再开一局",retake:"延期重考",wig:"戴假发",reroll:"换一批",bargain:"砍一刀"};
+let meta={tk:0,day:"",runs:0,ad:0,share:0};try{const z=JSON.parse(localStorage.getItem("phd-rogue-meta")||"null");if(z)Object.assign(meta,z)}catch(e){}
+function dayStr(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`}
+function metaRoll(){const t=dayStr();if(meta.day!==t){meta.day=t;meta.runs=0;meta.ad=0;meta.share=0}}
+function metaSave(){try{localStorage.setItem("phd-rogue-meta",JSON.stringify(meta))}catch(e){}}
+async function watchAd(){metaRoll();if(meta.ad>=AD_CAP)return false;
+  await modal({kicker:"模拟广告",title:"这里会播一条激励视频",body:"测试版没有接真实广告，点一下就算看完。正式版要看完才发券。",choices:[{label:"看完了",sub:"咖啡券 +1"}]});
+  meta.ad++;meta.tk++;metaSave();return true}
+async function askAid(g,kind,text){
+  metaRoll();
+  for(;;){
+    const ch=[];if(meta.tk>0)ch.push({k:"use",label:"用 1 张咖啡券",sub:`现有 ${meta.tk} 张`});
+    if(meta.ad<AD_CAP)ch.push({k:"ad",label:"看一条广告，得 1 张券",sub:`今天还能看 ${AD_CAP-meta.ad} 条`});
+    ch.push({k:"no",label:"不用了",sub:""});
+    const i=await modal({kicker:"外援",title:AID[kind],body:text,choices:ch}),k=ch[i].k;
+    if(k==="use"){meta.tk--;metaSave();if(g){g.aidN++;g.aid[kind]=(g.aid[kind]||0)+1}return true}
+    if(k==="ad"){await watchAd();continue}
+    return false;
+  }
+}
+function shareReward(){metaRoll();if(meta.share)return "";meta.share=1;meta.tk++;metaSave();return " 今日首次分享，咖啡券 +1。"}
 const total=ps=>ps.reduce((s,p)=>s+p.cites,0);
 const cnt=(g,v)=>g.papers.filter(p=>p.v===v).length;
 const topRival=g=>[...g.rivals].sort((a,b)=>total(b.papers)-total(a.papers))[0];
@@ -542,24 +564,37 @@ const cardChoice=id=>({label:CARDS[id].n,sub:`${SUIT[CARDS[id].s]} 费用 ${CARD
 const relicChoice=k=>({label:RELICS[k].n,sub:RELICS[k].d});
 const freeRelics=g=>Object.keys(RELICS).filter(k=>!has(g,k)&&unlocked(k));
 async function offerRelic(g,n,kicker,title,body){
-  const rs=sample(g,freeRelics(g),n);if(!rs.length)return;
-  const i=await modal({kicker,title,body,choices:rs.map(relicChoice)});gainRelic(g,rs[i]);say(g,`获得遗物：${RELICS[rs[i]].n}`);checkTitles(g);
+  let rs=sample(g,freeRelics(g),n);if(!rs.length)return;
+  for(;;){
+    const can=(g.aid.reroll||0)<2&&freeRelics(g).length>n;
+    const i=await modal({kicker,title,body,choices:[...rs.map(relicChoice),...(can?[{label:"换一批",sub:"用 1 张咖啡券，每局最多换 2 次"}]:[])]});
+    if(i>=rs.length){if(await askAid(g,"reroll","把这几件换成另外几件。"))rs=sample(g,freeRelics(g).filter(k=>!rs.includes(k)),n);continue}
+    gainRelic(g,rs[i]);say(g,`获得遗物：${RELICS[rs[i]].n}`);checkTitles(g);return;
+  }
 }
 async function offerCard(g,kicker,title,body){
-  const opts=sample(g,POOL.filter(unlocked),3);
-  const c=await modal({kicker,title,body,choices:[...opts.map(cardChoice),{label:"不拿",sub:"保持牌库精简"}]});
-  if(c<3){g.deck.push(mk(g,opts[c]));say(g,`牌库加入：${CARDS[opts[c]].n}`)}
+  let opts=sample(g,POOL.filter(unlocked),3);
+  for(;;){
+    const can=(g.aid.reroll||0)<2;
+    const c=await modal({kicker,title,body,choices:[...opts.map(cardChoice),{label:"不拿",sub:"保持牌库精简"},...(can?[{label:"换一批",sub:"用 1 张咖啡券，每局最多换 2 次"}]:[])]});
+    if(c===4){if(await askAid(g,"reroll","把这三张换成另外三张。"))opts=sample(g,POOL.filter(k=>unlocked(k)&&!opts.includes(k)),3);continue}
+    if(c<3){g.deck.push(mk(g,opts[c]));say(g,`牌库加入：${CARDS[opts[c]].n}`)}
+    return;
+  }
 }
 
 /* ---------- 开局与地图 ---------- */
 async function newGame(daily){
+  metaRoll();
+  if(meta.runs>=FREE_RUNS){const ok=await askAid(null,"run",`今天的 ${FREE_RUNS} 局免费次数用完了，再开一局要 1 张咖啡券。`);if(!ok){screen="home";render();return}}
+  meta.runs++;metaSave();
   const d=new Date(),label=daily?`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`:"随机";
   const seed=daily?hashStr("phd-rogue3-"+label):(Math.random()*2**32)>>>0;
   G={rnd:mulberry32(seed),label,daily,year:1,layer:0,map:[],path:[],tick:0,hair:100,hairCap:100,fav:50,money:20,energy:3,idea:0,exp:0,wri:0,
      deck:[],drawPile:[],discard:[],hand:[],papers:[],review:[],drawer:[],relics:[],adv:null,work:null,twist:null,plan:[],
      buffAcc:0,hot:false,nextBonus:0,arxiv:0,intern:0,kbdUsed:false,iceUsed:false,flow:0,ranExp:false,carry:0,turnPlays:0,turnDraws:0,
      reshuffles:0,extraE:0,extraCap:1,gptUses:0,next:{exp:0,wri:0,draw:0},yearSubs:0,restHair:0,
-     rel:{bro:30,sis:30,jr:30},boom:0,strikes:0,melon:0,goalMod:1,love:0,chatUsed:false,evSeen:{},
+     aid:{},aidN:0,retakeNow:false,rel:{bro:30,sis:30,jr:30},boom:0,strikes:0,melon:0,goalMod:1,love:0,chatUsed:false,evSeen:{},
      wigUsed:false,removes:0,log:[],claps:[],over:null,got:{},newTitles:[],
      rivals:RIVALS.map(r=>({...r,papers:[]})),
      stats:{rej:0,sub:0,gpt:0,gptCaught:0,moon:0,moonCaught:0,bigname:0,r2:0,slack:0,second:0,claps:0,noClaps:0,maxPlays:0,maxDraws:0,baldPass:false,thinPass:false,filial:false,yc:[],melons:0,peakBoom:0,dirty:0,outlaw:false}};
@@ -610,7 +645,7 @@ async function chooseNode(j){
   else if(type==="R")await rest(g);
   else if(type==="C")await offerRelic(g,3,"师兄清工位","桌上的东西你挑一件","白拿。");
   await tick(g,false);
-  if(!alive(g))return;
+  if(!alive(g,()=>afterNode(g)))return;
   afterNode(g);
 }
 function afterNode(g){g.layer++;screen="map";busy=false;checkTitles(g);saveSeen();render()}
@@ -636,9 +671,9 @@ async function startTurnW(g){
   if(g.rnd()<ideaP(g)){g.idea++;say(g,"师弟随口一句话点醒了你，点子 +1。")}
   for(let i=0;i<g.intern;i++)if(g.rnd()<(has(g,"hr")?.8:.5))g.exp++;
   g.exp+=g.next.exp;g.wri+=g.next.wri;const extra=g.next.draw;g.next={exp:0,wri:0,draw:0};
-  if(!alive(g))return;
-  draw(g,5+(has(g,"screen")?2:0)+(g.love===1?1:0)+extra,true);g.reshuffles=0;g.turnDraws=0;
-  screen="work";busy=false;render();
+  const fin=()=>{draw(g,5+(has(g,"screen")?2:0)+(g.love===1?1:0)+extra,true);g.reshuffles=0;g.turnDraws=0;screen="work";busy=false;render()};
+  if(!alive(g,fin))return;
+  fin();
 }
 function pickTarget(g,c){const ks=["adv","bro","sis","jr"];
   return modal({kicker:"指向",title:`${cardName(c)}：给谁？`,body:"",choices:[...ks.map(k=>({label:`${PNAME[k]} · 好感 ${Math.round(relOf(g,k))}`,sub:relEffect(g,k)})),{label:"取消",sub:""}]}).then(i=>i<4?ks[i]:null)}
@@ -654,7 +689,7 @@ function playCard(i,t){
   if(g.flow>0&&c.id!=="flow"){g.flow--;draw(g,1)}
   if(d.x){const k=g.deck.indexOf(c);if(k>=0)g.deck.splice(k,1)}else g.discard.push(c);
   checkTitles(g);
-  if(!alive(g))return;
+  if(!alive(g,()=>{busy=false;render()}))return;
   render();
 }
 function submit(v){
@@ -680,12 +715,16 @@ async function endTurn(){
   hairLose(g,(has(g,"chair")?0:3)+(g.adv==="push"?2:0)+(has(g,"cafe")?2:0)+(g.work.type==="D"?3:0));
   const more=g.work.t<g.work.turns;
   await tick(g,more);
-  if(!alive(g))return;
+  const rest=async()=>{
   if(more)return startTurnW(g);
   const type=g.work.type;g.work=null;
   await offerCard(g,"收工","这段时间学到了点东西","选一张新牌加入牌库。");
   if(type==="D")await offerRelic(g,2,"DDL 赶完了","活下来的人有奖励","选一件遗物。");
+  if(g.retakeNow){g.retakeNow=false;return boss(g)}
   afterNode(g);
+  };
+  if(!alive(g,rest))return;
+  return rest();
 }
 
 /* ---------- 时间流逝 ---------- */
@@ -742,9 +781,11 @@ async function resolveReviews(g,all){
   }
   checkTitles(g);
 }
-function alive(g){
+function alive(g,resume){
   if(g.over)return false;
-  if(g.hair<=0){if(has(g,"wig")&&!g.wigUsed){g.wigUsed=true;g.hair=40;say(g,"头发掉光了，你戴上了假发。头发回到 40。")}else{finish(g,"bald");return false}}
+  if(g.hair<=0){if(has(g,"wig")&&!g.wigUsed){g.wigUsed=true;g.hair=40;say(g,"头发掉光了，你戴上了假发。头发回到 40。")}
+    else if(resume&&!g.aid.wig){busy=true;askAid(g,"wig","头发掉光了。戴上假发，头发回到 40，这一局继续。每局只能用 1 次。").then(ok=>{if(!ok)return finish(g,"bald");g.hair=40;say(g,"你戴上了假发，头发回到 40。");if(g.fav<=0&&!alive(g))return;resume()});return false}
+    else{finish(g,"bald");return false}}
   if(g.fav<=0){if(has(g,"chatlog")&&!g.chatUsed){g.chatUsed=true;g.fav=30;say(g,"导师想劝退你，你默默发了一张聊天记录截图。好感回到 30。")}else{finish(g,"fired");return false}}
   return true;
 }
@@ -754,7 +795,9 @@ async function boss(g){
   await resolveReviews(g,true);
   if(has(g,"snitch")){const r=topRival(g);r.papers.forEach(p=>p.cites*=.9);boomAdd(g,8);say(g,`举报信寄出，${r.name}的引用被核减了。`)}
   const c=Math.round(total(g.papers)),t=target(g);
-  if(c<t){await modal({kicker:`博${g.year} · 年度考核`,title:"没达标",body:`考核要求总引用 ${t}，你只有 ${c}。`,choices:[{label:"收拾工位",sub:""}]});return finish(g,"fail")}
+  if(c<t){
+    if(c>=t*.8&&!g.aid.retake&&await askAid(g,"retake",`考核要求总引用 ${t}，你有 ${c}，差 ${t-c}。申请延期：多打一个工位节点（2 回合）再考一次。每局只能用 1 次。`)){g.retakeNow=true;return startWork(g,"W")}
+    await modal({kicker:`博${g.year} · 年度考核`,title:"没达标",body:`考核要求总引用 ${t}，你只有 ${c}。`,choices:[{label:"收拾工位",sub:""}]});return finish(g,"fail")}
   if(g.boom>=70)g.stats.outlaw=true;if(g.hair<=10)g.stats.baldPass=true;if(g.deck.length<=6)g.stats.thinPass=true;
   const first=g.rivals.every(r=>total(r.papers)<=total(g.papers)),bonus=20+(has(g,"ta")?30:0);
   g.money+=bonus;g.stats.yc.push(c);
@@ -778,7 +821,7 @@ async function rest(g){
 }
 async function shop(g){
   const k=(has(g,"discount")?.75:1)*(g.twist==="freeze"?1.5:1),P=x=>Math.round(x*k);
-  let removed=0;const rmBase=30+15*g.removes+10*(g.year-1);
+  let removed=0,cut=false;const rmBase=30+15*g.removes+10*(g.year-1);
   const items=[...sample(g,POOL.filter(unlocked),3).map(id=>({kind:"card",id,price:P(18+Math.floor(g.rnd()*14))})),...sample(g,freeRelics(g),2).map(id=>({kind:"relic",id,price:P(95+12*(g.year-1))})),
     {kind:"intern",price:P(45+15*g.intern)},{kind:"up",price:P(35)},{kind:"remove",price:P(rmBase)},{kind:"tonic",price:P(15)}];
   for(let guard=0;guard<14;guard++){
@@ -791,8 +834,9 @@ async function shop(g){
       :x.kind==="remove"?{label:`删一张牌 · ${x.price} 经费`,sub:`从牌库永久移除一张牌。每家店最多删 2 张，第二张翻倍；删得越多、年级越高越贵`}
       :{label:`生发水 · ${x.price} 经费`,sub:"头发 +20"};
     const no=live.filter(x=>!can.includes(x)).map(x=>lab(x).label).join("、");
-    const i=await modal({kicker:"二手群",title:`你有 ${g.money} 经费`,body:no?`买不起：${esc(no)}`:"",choices:[...can.map(lab),{label:"离开",sub:""}]});
-    if(i>=can.length)return;const x=can[i];g.money-=x.price;
+    const i=await modal({kicker:"二手群",title:`你有 ${g.money} 经费`,body:no?`买不起：${esc(no)}`:"",choices:[...can.map(lab),{label:"离开",sub:""},...(!cut&&live.length?[{label:"砍一刀",sub:"用 1 张咖啡券，本店最贵的一件半价"}]:[])]});
+    if(i===can.length)return;
+    if(i>can.length){if(await askAid(g,"bargain","让卖家把最贵的那件打五折。每家店 1 次。")){cut=true;const top=live.reduce((a,b)=>b.price>a.price?b:a);top.price=Math.round(top.price/2);say(g,"卖家咬牙给你打了五折。")}continue}const x=can[i];g.money-=x.price;
     if(x.kind==="card"){x.sold=true;g.deck.push(mk(g,x.id))}
     else if(x.kind==="relic"){x.sold=true;gainRelic(g,x.id)}
     else if(x.kind==="tonic"){x.sold=true;hairAdd(g,20)}
@@ -930,9 +974,10 @@ function renderModal(){
   const b=$modal.querySelector("button");if(b)b.focus();
 }
 function viewHome(){
+  metaRoll();
   const n=TITLES.filter(t=>owned[t.id]).length;
   return `<section class="panel hero">
-    <div class="kicker">原型 v0.4 · 一局约 15 分钟</div>
+    <div class="kicker">原型 v0.5 · 一局约 15 分钟</div>
     <h1>五年，五次年度考核，<br>比谁的引用数高。</h1>
     <p>你是一名 CS / AI 方向的博士生。每年沿着路线图选节点：在工位打牌攒论文，去二手群淘遗物，放假养头发。年底总引用不达标就出局。博 2 起每年还有一条变故，专治各种套路。</p>
     <div class="row" style="margin-top:14px">
@@ -942,6 +987,11 @@ function viewHome(){
       ${best?`<span class="small muted num">个人最佳：${best.cites} 引用（${esc(best.title)}）</span>`:""}
     </div>
     <p class="small muted">今日种子：当天所有人面对同一组导师、遗物、路线图和变故，只比引用数。</p>
+  </section>
+  <section class="panel"><div class="row between"><div><div class="kicker">咖啡券 · 测试版的广告是模拟的</div>
+      <div style="margin-top:4px"><b class="num" style="font-size:22px;font-family:var(--display)">${meta.tk}</b> 张 · 今天的免费局还剩 <b class="num">${Math.max(0,FREE_RUNS-meta.runs)}</b>/${FREE_RUNS}</div></div>
+      <button class="btn ghost" data-a="ad" ${meta.ad>=AD_CAP?"disabled":""}>看广告领 1 张（今天 ${meta.ad}/${AD_CAP}）</button></div>
+    <p class="small muted" style="margin:8px 0 0">每天前 ${FREE_RUNS} 局免费，之后每局 1 张券。局内可以用券延期重考 1 次、戴假发 1 次、把奖励换一批 2 次，二手群每家店砍一刀 1 次。用过券的局会标“外援”，不算纯净局。券从看广告和每天首次分享战报来；正式版还会有星光币买券和免广告通行证。</p>
   </section>
   <section class="panel"><div class="rules">
     <div><b>打牌</b>每回合 3 点精力，抽 5 张，自然掉 3 点头发。额外精力每回合有上限，弃牌堆每回合只能洗回一次。</div>
@@ -1070,7 +1120,7 @@ function shareImage(){
     x.fillStyle="#fff";x.font=`900 56px ${serif}`;x.textBaseline="middle";x.fillText("读博肉鸽",60,62);
     x.font=`28px ${sans}`;x.textAlign="right";x.fillText(g.daily?`今日种子 ${g.label}`:"随机局",W-60,62);x.textAlign="left";x.textBaseline="alphabetic";
     x.save();x.translate(W-190,255);x.rotate(-.12);x.strokeStyle=ok?grn:red;x.fillStyle=ok?grn:red;x.lineWidth=8;x.strokeRect(-110,-55,220,110);x.font=`900 64px ${serif}`;x.textAlign="center";x.textBaseline="middle";x.fillText(o.stamp,0,4);x.restore();
-    x.fillStyle=mut;x.font=`30px ${sans}`;x.fillText(`${ADVISORS[g.adv].n} · 读到博${o.year}`,60,210);
+    x.fillStyle=mut;x.font=`30px ${sans}`;x.fillText(`${ADVISORS[g.adv].n} · 读到博${o.year} · ${g.aidN?`外援 ×${g.aidN}`:"纯净局"}`,60,210);
     x.fillStyle=ink;x.font=`900 ${o.title.length>6?88:112}px ${serif}`;x.fillText(o.title,60,335);
     [[String(o.cites),"总引用"],[String(o.h),"h-index"],[o.beat+"%","击败的虚拟博士"]].forEach((s,i)=>{const sx=60+i*330;x.fillStyle=ink;x.fillRect(sx,400,290,5);x.font=`900 84px ${serif}`;x.fillText(s[0],sx,500);x.fillStyle=mut;x.font=`28px ${sans}`;x.fillText(s[1],sx,545)});
     let y=640;
@@ -1095,7 +1145,7 @@ function viewEnd(){
   const g=G,o=g.over,papers=[...g.papers].sort((a,b)=>b.cites-a.cites);
   if(o.img===undefined)o.img=shareImage();const img=o.img;
   return `<section class="result">
-    <div class="row between"><span class="kicker">读博肉鸽 · ${g.daily?esc(g.label)+" 今日种子":"随机局"} · ${esc(ADVISORS[g.adv].n)}</span><span class="stamp ${o.kind==="grad"?"ok":""}">${o.stamp}</span></div>
+    <div class="row between"><span class="kicker">读博肉鸽 · ${g.daily?esc(g.label)+" 今日种子":"随机局"} · ${esc(ADVISORS[g.adv].n)} · ${g.aidN?`外援 ×${g.aidN}`:"纯净局"}</span><span class="stamp ${o.kind==="grad"?"ok":""}">${o.stamp}</span></div>
     <h1>${esc(o.title)}</h1>
     <p class="muted small" style="margin:0">${o.kind==="expelled"?`博${o.year} 那年，学术委员会的第二份通报送到了学院。`:o.kind==="bald"?`博${o.year} 那年，最后一根头发离开了你。`:o.kind==="fired"?`博${o.year} 那年，导师说“你可能不太适合科研”。`:o.kind==="fail"?`博${o.year} 的年度考核没过，总引用差了 ${target(g)-o.cites}。`:`五次考核全过，实验室引用榜第 ${o.rank} 名。`}</p>
     <div class="big num"><div><b>${o.cites}</b><span>总引用</span></div><div><b>${o.h}</b><span>h-index</span></div><div><b>${o.beat}%</b><span>击败的虚拟博士</span></div></div>
@@ -1132,16 +1182,17 @@ document.addEventListener("click",e=>{
   else if(a==="clap")clap(+arg);else if(a==="end")endTurn();
   else if(a==="fold"){ui.fold=!ui.fold;render()}
   else if(a==="lib"){screen="lib";render()}
+  else if(a==="ad"){if(!busy){busy=true;watchAd().then(()=>{busy=false;render()})}}
   else if(a==="save"||a==="share"){const im=document.getElementById("share-img"),t=document.getElementById("share-text"),m=document.getElementById("copy-msg");
     if(a==="save"){try{const l=document.createElement("a");l.href=im.src;l.download="读博肉鸽战报.png";document.body.appendChild(l);l.click();l.remove();m.textContent="已尝试保存。没反应的话，长按或右键图片保存。"}catch(err){m.textContent="请长按或右键图片保存。"}}
-    else{(async()=>{try{if(!im||!navigator.canShare)throw 0;const f=new File([dataBlob(im.src)],"读博肉鸽战报.png",{type:"image/png"});if(!navigator.canShare({files:[f]}))throw 0;await navigator.share({files:[f],text:t.value})}
-      catch(err){if(err&&err.name==="AbortError")return;try{await navigator.clipboard.writeText(t.value);m.textContent="这里调不起系统分享。文案已复制，图片请长按保存后一起发。"}catch(e2){t.select();m.textContent="这里调不起系统分享。请手动复制文案，长按保存图片。"}}})()}}
+    else{(async()=>{try{if(!im||!navigator.canShare)throw 0;const f=new File([dataBlob(im.src)],"读博肉鸽战报.png",{type:"image/png"});if(!navigator.canShare({files:[f]}))throw 0;await navigator.share({files:[f],text:t.value});m.textContent="已分享。"+shareReward()}
+      catch(err){if(err&&err.name==="AbortError")return;try{await navigator.clipboard.writeText(t.value);m.textContent="这里调不起系统分享。文案已复制，图片请长按保存后一起发。"+shareReward()}catch(e2){t.select();m.textContent="这里调不起系统分享。请手动复制文案，长按保存图片。"}}})()}}
   else if(a==="bag"){if(G&&!busy){busy=true;modal({kicker:"查看",title:"牌库与遗物",body:bagHtml(G),choices:[{label:"关闭",sub:""}]}).then(()=>{busy=false;render()})}}
   else if(a==="copy"){const t=document.getElementById("share-text"),m=document.getElementById("copy-msg");
-    try{navigator.clipboard.writeText(t.value).then(()=>{m.textContent="已复制"},()=>{t.select();m.textContent="复制被拦截，文本已选中，请手动复制"})}
+    try{navigator.clipboard.writeText(t.value).then(()=>{m.textContent="已复制。"+shareReward()},()=>{t.select();m.textContent="复制被拦截，文本已选中，请手动复制"})}
     catch(err){t.select();m.textContent="文本已选中，请手动复制"}}
 });
-if(typeof window!=="undefined")window.__api={get G(){return G},get screen(){return screen},get busy(){return busy},newGame,chooseNode,playCard,submit,resubmit,clap,endTurn,canAfford,cardCost,playable,CARDS,RELICS,VENUES,TITLES,TARGETS,TWISTS,artOf,ARTS,EVENTS,LOCKS,viewLib,render};
+if(typeof window!=="undefined")window.__api={get G(){return G},get screen(){return screen},get busy(){return busy},newGame,chooseNode,playCard,submit,resubmit,clap,endTurn,canAfford,cardCost,playable,CARDS,RELICS,VENUES,TITLES,TARGETS,TWISTS,artOf,ARTS,EVENTS,LOCKS,viewLib,render,get meta(){return meta}};
 render();
 </script>
 </body>
