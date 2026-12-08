@@ -1,9 +1,12 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
+<!-- 读博肉鸽 · 作者 HuntleyZ · © 2026 HuntleyZ，保留所有权利 -->
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>读博肉鸽</title>
+<meta name="author" content="HuntleyZ">
+<meta name="copyright" content="© 2026 HuntleyZ">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@600;900&display=swap" rel="stylesheet">
 <style>
@@ -170,6 +173,7 @@ textarea.share{width:100%;min-height:150px;font:inherit;font-size:13px;padding:8
 .shareimg{width:100%;max-width:400px;flex:1 1 260px;min-width:0;border:1px solid var(--line);border-radius:6px;display:block}
 .thanks{font-size:13px;color:var(--muted)}
 .thanks b{color:var(--ink);font-family:var(--display)}
+.foot{max-width:820px;margin:0 auto;padding:0 16px 28px;font-size:12px;color:var(--muted);text-align:center}
 </style>
 </head>
 <body>
@@ -181,6 +185,7 @@ textarea.share{width:100%;min-height:150px;font:inherit;font-size:13px;padding:8
     <p>正在加载…</p>
   </section>
 </div>
+<footer class="foot">读博肉鸽 · 作者 HuntleyZ · © 2026 HuntleyZ，保留所有权利</footer>
 <div id="modal"></div>
 
 <script>
@@ -1006,7 +1011,7 @@ function viewHome(){
   <section class="panel"><div class="kicker">称号墙 · 已解锁 ${n}/${TITLES.length}</div>
     <div class="titles">${TITLES.map(t=>`<div class="title ${owned[t.id]?"on":""}"><b>${esc(t.n)}</b>${owned[t.id]?esc(t.d):"？？？"}</div>`).join("")}</div>
   </section>
-  <section class="panel thanks"><b>鸣谢</b><br>Max Hui Bai 的桌游 Publish or Perish 提供了很多启发，推荐大家去玩！<br>感谢 Dar1ing、神之龙、move、大吉提供的试玩意见。</section>`;
+  <section class="panel thanks"><b>作者</b><br>HuntleyZ<br><br><b>鸣谢</b><br>Max Hui Bai 的桌游 Publish or Perish 提供了很多启发，推荐大家去玩！<br>感谢 Dar1ing、神之龙、move、大吉提供的试玩意见。</section>`;
 }
 function libItem(name,body,on,lock){return `<div class="title ${on?"on":"off"}"><b>${esc(name)}</b>${on?body:"？？？"}${lock?`<br>未解锁：需要称号“${esc(lock)}”`:""}</div>`}
 function viewLib(){
@@ -1136,7 +1141,7 @@ function shareImage(){
       wrapText(x,(g.relics.map(r=>RELICS[r].n).join("、")||"两手空空")+(g.intern?`、本科生 ×${g.intern}`:""),60,y,W-120,44,2)}
     x.fillStyle=ink;x.fillRect(60,H-215,W-120,4);
     x.font=`600 36px ${serif}`;wrapText(x,shareLine(),60,H-150,W-120,52,2);
-    x.fillStyle=mut;x.font=`26px ${sans}`;x.fillText("读博肉鸽 · CS / AI 方向的读博卡牌肉鸽 · 你能毕业吗？",60,H-36);
+    x.fillStyle=mut;x.font=`26px ${sans}`;x.fillText("读博肉鸽 · CS / AI 方向的读博卡牌肉鸽 · 你能毕业吗？",60,H-36);x.textAlign="right";x.fillText("© 2026 HuntleyZ",W-60,H-36);x.textAlign="left";
     return c.toDataURL("image/png");
   }catch(e){return ""}
 }
