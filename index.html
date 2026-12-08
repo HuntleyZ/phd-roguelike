@@ -174,13 +174,16 @@ textarea.share{width:100%;min-height:150px;font:inherit;font-size:13px;padding:8
 .thanks{font-size:13px;color:var(--muted)}
 .thanks b{color:var(--ink);font-family:var(--display)}
 .foot{max-width:820px;margin:0 auto;padding:0 16px 28px;font-size:12px;color:var(--muted);text-align:center}
+.tip{border:2px solid var(--link);border-radius:6px;background:color-mix(in srgb,var(--link) 8%,var(--card));padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:14px}
+.tip>div:first-child{flex:1 1 300px;min-width:0}
+.tip b{font-family:var(--display);color:var(--link);margin-right:8px}
 </style>
 </head>
 <body>
-<div class="band"><div class="band-in"><b>读博肉鸽</b><span>Under review as a prototype · v0.5 · CS / AI 方向</span></div></div>
+<div class="band"><div class="band-in"><b>读博肉鸽</b><span>Under review as a prototype · v0.6 · CS / AI 方向</span></div></div>
 <div class="wrap" id="app">
   <section class="panel hero">
-    <div class="kicker">原型 v0.5</div>
+    <div class="kicker">原型 v0.6</div>
     <h1>五年，五次年度考核，<br>比谁的引用数高。</h1>
     <p>正在加载…</p>
   </section>
@@ -510,13 +513,37 @@ async function askAid(g,kind,text){
   }
 }
 function shareReward(){metaRoll();if(meta.share)return "";meta.share=1;meta.tk++;metaSave();return " 今日首次分享，咖啡券 +1。"}
+/* 新手提示：按情境一次出一条，看过就不再出 */
+let tips={off:false,seen:{}};try{const z=JSON.parse(localStorage.getItem("phd-rogue-tips")||"null");if(z)tips={off:!!z.off,seen:z.seen||{}}}catch(e){}
+function tipsSave(){try{localStorage.setItem("phd-rogue-tips",JSON.stringify(tips))}catch(e){}}
+const inHand=(g,f)=>screen==="work"&&g.hand.some(c=>f(CARDS[c.id]));
+const TIPS=[
+  ["clap",g=>screen==="work"&&g.claps.some(c=>!c.done),()=>"同门中稿了。手牌上方有“鼓掌”按钮，回合结束前不点，导师和对方的好感都会掉。"],
+  ["hair",g=>g.hair<=45,()=>"头发不多了，掉光就退学。打“摸鱼”、走“放假”节点，或者在二手群买生发水。"],
+  ["fav",g=>g.fav<=25,()=>"导师好感偏低，归零会被劝退。用“请喝奶茶”这类牌指向导师，或者放假时陪导师吃饭。"],
+  ["boom",g=>g.boom>0,()=>"你打了阴招牌，暴雷值涨了。每回合有概率被学术委员会抽中，被抽中两次就开除。暴雷值每回合自己降 2 点。"],
+  ["map1",g=>screen==="map"&&g.year===1&&g.layer===0,g=>`这是博 1 的路线图，一年 6 站。只有“工位”和“赶 DDL”能打牌出论文。年底总引用要到 ${target(g)}。先点一个“工位”。`],
+  ["work1",g=>screen==="work"&&g.tick===0,()=>"每回合 3 点精力，牌左上角的数字是费用。读文献出点子，跑实验出实验，写论文出稿子。不想打了就点“结束回合”。"],
+  ["submit",g=>screen==="work"&&["ws","main","oral"].some(v=>canAfford(g,v)),()=>"材料够了，手牌下面的投稿按钮亮了。投出去 2 回合后出结果，中了才开始涨引用。Workshop 好中但引用少。"],
+  ["review",g=>g.review.length>0&&!g.papers.length,()=>"论文在审。等结果的时候接着攒下一篇，博 1 的考核就看第一篇发得够不够早。"],
+  ["paper",g=>g.papers.length>0,()=>"第一篇中了。每篇论文的引用先涨后落，想一直达标就得一直发。右边是实验室引用榜，年底第一名多拿一件遗物。"],
+  ["drawer",g=>g.drawer.length>0,()=>"被拒的稿子留在“我的论文”里。打牌时花 1 份稿子就能改投，录用率 +15%。"],
+  ["tg",g=>inHand(g,d=>d.tg),()=>"写着“指向一人”的牌要选对象。导师管录用率，师兄管跑实验的成功率，师弟管白捡点子，师姐……自己试试。"],
+  ["dirty",g=>g.boom===0&&inHand(g,d=>d.s==="j"),()=>"★ 是阴招牌，见效快，但会涨暴雷值。偶尔用一张问题不大，连着用会被学术委员会查到。"],
+  ["burn",g=>inHand(g,d=>d.x),()=>"写着“消耗”的牌只能用一次，打出后会从牌库里永久消失。"],
+  ["map2",g=>screen==="map"&&g.year===1&&g.layer>=1&&g.layer<6,()=>"除了工位，还有奇遇（随机事件）、二手群（花经费买牌和遗物）、放假（回头发或升级牌）、师兄清工位（白拿遗物）。"],
+  ["boss",g=>screen==="map"&&g.layer===6,g=>`到年底了。点“年度考核”，总引用达到 ${target(g)} 才能进下一年。差得不多时可以用咖啡券申请延期。`],
+  ["twist",g=>!!g.twist,()=>"博 2 起每年有一条变故，写在顶部的框里，全年有效。它专门针对某种打法，这一年得换个思路。"]
+];
+function curTip(g){if(tips.off||!g||g.over||!g.adv)return null;for(const t of TIPS){let ok=false;try{ok=!tips.seen[t[0]]&&t[1](g)}catch(e){}if(ok)return t}return null}
+function tipView(g){const t=curTip(g);return t?`<section class="tip" role="status"><div><b>新手提示</b>${esc(t[2](g))}</div><div class="row"><button class="btn sm" data-a="tip:${t[0]}">知道了</button><button class="btn ghost sm" data-a="tipoff">不再提示</button></div></section>`:""}
 const total=ps=>ps.reduce((s,p)=>s+p.cites,0);
 const cnt=(g,v)=>g.papers.filter(p=>p.v===v).length;
 const topRival=g=>[...g.rivals].sort((a,b)=>total(b.papers)-total(a.papers))[0];
 function hIndex(ps){const c=ps.map(p=>Math.floor(p.cites)).sort((a,b)=>b-a);let h=0;while(h<c.length&&c[h]>=h+1)h++;return h}
 function say(g,m){if(g.log[0]===m)return;g.log.unshift(m);if(g.log.length>200)g.log.pop()}
 const advMult=g=>g.adv==="star"?1.25:1;
-const target=g=>Math.round(TARGETS[g.year-1]*ADVISORS[g.adv].goal*g.goalMod);
+const target=g=>Math.round(TARGETS[g.year-1]*ADVISORS[g.adv].goal*g.goalMod*(g.rookie&&g.year===1?.7:1));
 const mk=(g,id)=>{mark("c",id);return {id,up:false,art:Math.floor(g.rnd()*8)}};
 const cardName=c=>CARDS[c.id].n+(c.up?"+":"");
 const cardDesc=c=>CARDS[c.id].d(c.up?1:0);
@@ -592,10 +619,11 @@ async function offerCard(g,kicker,title,body){
 async function newGame(daily){
   metaRoll();
   if(meta.runs>=FREE_RUNS){const ok=await askAid(null,"run",`今天的 ${FREE_RUNS} 局免费次数用完了，再开一局要 1 张咖啡券。`);if(!ok){screen="home";render();return}}
+  const rookie=!daily&&(meta.games||0)<2;meta.games=(meta.games||0)+1;
   meta.runs++;metaSave();
   const d=new Date(),label=daily?`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`:"随机";
   const seed=daily?hashStr("phd-rogue3-"+label):(Math.random()*2**32)>>>0;
-  G={rnd:mulberry32(seed),label,daily,year:1,layer:0,map:[],path:[],tick:0,hair:100,hairCap:100,fav:50,money:20,energy:3,idea:0,exp:0,wri:0,
+  G={rnd:mulberry32(seed),label,daily,rookie,year:1,layer:0,map:[],path:[],tick:0,hair:100,hairCap:100,fav:50,money:20,energy:3,idea:0,exp:0,wri:0,
      deck:[],drawPile:[],discard:[],hand:[],papers:[],review:[],drawer:[],relics:[],adv:null,work:null,twist:null,plan:[],
      buffAcc:0,hot:false,nextBonus:0,arxiv:0,intern:0,kbdUsed:false,iceUsed:false,flow:0,ranExp:false,carry:0,turnPlays:0,turnDraws:0,
      reshuffles:0,extraE:0,extraCap:1,gptUses:0,next:{exp:0,wri:0,draw:0},yearSubs:0,restHair:0,
@@ -982,13 +1010,14 @@ function viewHome(){
   metaRoll();
   const n=TITLES.filter(t=>owned[t.id]).length;
   return `<section class="panel hero">
-    <div class="kicker">原型 v0.5 · 一局约 15 分钟</div>
+    <div class="kicker">原型 v0.6 · 一局约 15 分钟</div>
     <h1>五年，五次年度考核，<br>比谁的引用数高。</h1>
     <p>你是一名 CS / AI 方向的博士生。每年沿着路线图选节点：在工位打牌攒论文，去二手群淘遗物，放假养头发。年底总引用不达标就出局。博 2 起每年还有一条变故，专治各种套路。</p>
     <div class="row" style="margin-top:14px">
       <button class="btn" data-a="daily">今日种子</button>
       <button class="btn ghost" data-a="rand">随机开局</button>
       <button class="btn ghost" data-a="lib">图鉴</button>
+      ${tips.off||Object.keys(tips.seen).length?`<button class="btn ghost" data-a="tipreset">重看新手提示</button>`:""}
       ${best?`<span class="small muted num">个人最佳：${best.cites} 引用（${esc(best.title)}）</span>`:""}
     </div>
     <p class="small muted">今日种子：当天所有人面对同一组导师、遗物、路线图和变故，只比引用数。</p>
@@ -1031,7 +1060,7 @@ function statusView(g){
     <div class="row between"><h2>博${g.year}${w?` · ${NODES[w.type].n} 第 ${w.t}/${w.turns} 回合`:" · 选下一个节点"}</h2>
       <span class="row"><span class="small muted" title="${esc(adv.d)}">${esc(adv.n)}</span><button class="btn ghost sm" data-a="bag">牌库与遗物</button></span></div>
     ${T?`<div class="twist ${T.good?"good":""}"><b>本年变故 · ${esc(T.n)}</b>${esc(T.d)}</div>`:""}
-    <div class="goal ${c>=t?"done":""}"><div class="row between small"><span>本年考核：总引用 <b class="num">${c}</b> / ${t}</span><span class="muted num">${c>=t?"已达标":`还差 ${t-c}`} · 你每回合 <span class="up">+${rateSum(g,g.papers,true).toFixed(1)}</span></span></div><div class="bar"><i style="width:${clamp(c/t*100,0,100)}%"></i></div></div>
+    <div class="goal ${c>=t?"done":""}"><div class="row between small"><span>本年考核：总引用 <b class="num">${c}</b> / ${t}${g.rookie&&g.year===1?"（新生保护，目标 -30%）":""}</span><span class="muted num">${c>=t?"已达标":`还差 ${t-c}`} · 你每回合 <span class="up">+${rateSum(g,g.papers,true).toFixed(1)}</span></span></div><div class="bar"><i style="width:${clamp(c/t*100,0,100)}%"></i></div></div>
     <div class="meters">
       <div class="meter ${g.hair<=30?"low":""}"><span class="num">头发 ${Math.max(0,Math.round(g.hair))}${g.hairCap<100?` / 上限 ${g.hairCap}`:""}</span><div class="bar"><i style="width:${clamp(g.hair,0,100)}%"></i></div></div>
       <div class="meter fav ${g.fav<=20?"low":""}"><span class="num">导师好感 ${Math.max(0,Math.round(g.fav))}</span><div class="bar"><i style="width:${clamp(g.fav,0,100)}%"></i></div></div>
@@ -1079,9 +1108,9 @@ function cardView(g,c,i){
 }
 function viewPlay(){
   const g=G;if(!g.adv)return `<section class="panel"><p class="muted">选择导师中…</p></section>`;
-  if(screen==="map")return statusView(g)+trackView(g)+labView(g);
+  if(screen==="map")return tipView(g)+statusView(g)+trackView(g)+labView(g);
   const pend=g.claps.map((c,i)=>({c,i})).filter(x=>!x.c.done);
-  return statusView(g)+`
+  return tipView(g)+statusView(g)+`
   <section class="panel"><div class="row between"><div class="kicker">手牌 ${g.hand.length} · 牌堆 ${g.drawPile.length} · 弃牌 ${g.discard.length} · 本回合已出 ${g.turnPlays} 张${g.reshuffles?" · 弃牌堆已洗回":""}</div>
       <button class="btn" data-a="end" ${busy?"disabled":""}>结束回合${pend.length?`（${pend.length} 人没鼓掌）`:""}</button></div>
     ${pend.length?`<div class="clapbar">${pend.map(x=>`<span>${esc(x.c.text)}<button data-a="clap:${x.i}">鼓掌</button></span>`).join("")}</div>`:""}
@@ -1187,6 +1216,9 @@ document.addEventListener("click",e=>{
   else if(a==="clap")clap(+arg);else if(a==="end")endTurn();
   else if(a==="fold"){ui.fold=!ui.fold;render()}
   else if(a==="lib"){screen="lib";render()}
+  else if(a==="tip"){tips.seen[arg]=1;tipsSave();render()}
+  else if(a==="tipoff"){tips.off=true;tipsSave();render()}
+  else if(a==="tipreset"){tips={off:false,seen:{}};tipsSave();render()}
   else if(a==="ad"){if(!busy){busy=true;watchAd().then(()=>{busy=false;render()})}}
   else if(a==="save"||a==="share"){const im=document.getElementById("share-img"),t=document.getElementById("share-text"),m=document.getElementById("copy-msg");
     if(a==="save"){try{const l=document.createElement("a");l.href=im.src;l.download="读博肉鸽战报.png";document.body.appendChild(l);l.click();l.remove();m.textContent="已尝试保存。没反应的话，长按或右键图片保存。"}catch(err){m.textContent="请长按或右键图片保存。"}}
@@ -1197,7 +1229,7 @@ document.addEventListener("click",e=>{
     try{navigator.clipboard.writeText(t.value).then(()=>{m.textContent="已复制。"+shareReward()},()=>{t.select();m.textContent="复制被拦截，文本已选中，请手动复制"})}
     catch(err){t.select();m.textContent="文本已选中，请手动复制"}}
 });
-if(typeof window!=="undefined")window.__api={get G(){return G},get screen(){return screen},get busy(){return busy},newGame,chooseNode,playCard,submit,resubmit,clap,endTurn,canAfford,cardCost,playable,CARDS,RELICS,VENUES,TITLES,TARGETS,TWISTS,artOf,ARTS,EVENTS,LOCKS,viewLib,render,get meta(){return meta}};
+if(typeof window!=="undefined")window.__api={get G(){return G},get screen(){return screen},get busy(){return busy},newGame,chooseNode,playCard,submit,resubmit,clap,endTurn,canAfford,cardCost,playable,CARDS,RELICS,VENUES,TITLES,TARGETS,TWISTS,artOf,ARTS,EVENTS,LOCKS,viewLib,render,get meta(){return meta},TIPS,curTip};
 render();
 </script>
 </body>
