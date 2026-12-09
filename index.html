@@ -180,10 +180,10 @@ textarea.share{width:100%;min-height:150px;font:inherit;font-size:13px;padding:8
 </style>
 </head>
 <body>
-<div class="band"><div class="band-in"><b>读博肉鸽</b><span>Under review as a prototype · v0.8 · CS / AI 方向</span></div></div>
+<div class="band"><div class="band-in"><b>读博肉鸽</b><span>Under review as a prototype · v0.9 · CS / AI 方向</span></div></div>
 <div class="wrap" id="app">
   <section class="panel hero">
-    <div class="kicker">原型 v0.8</div>
+    <div class="kicker">原型 v0.9</div>
     <h1>五年，五次年度考核，<br>比谁的 h-index 高。</h1>
     <p>正在加载…</p>
   </section>
@@ -313,16 +313,17 @@ const CARDS={
   fake:{n:"美化数据",s:"j",c:[1,1],boom:18,d:u=>`实验 +${4+u}。暴雷 +18`,f:(g,u)=>{g.exp+=4+u}},
   ring:{n:"互引联盟",s:"j",c:[1,1],boom:15,d:u=>`所有已发表论文立刻 +${u?6:4} 引用，引用峰值 +15%。暴雷 +15`,f:(g,u)=>{g.papers.forEach(p=>{p.cites+=u?6:4;p.peak*=1.15})}},
   hello:{n:"打招呼",s:"j",c:[1,1],boom:20,d:u=>`下次投稿录用率 +${u?110:80}%。暴雷 +20`,f:(g,u)=>{g.buffAcc+=u?1.1:.8}},
-  moon:{n:"悄悄实习",s:"j",c:[2,2],boom:2,d:u=>`经费 +${u?18:14}，实验 +1；20% 被导师发现，好感 -15。实习满 ${G&&G.cls&&!G.over?offerNeed(G):12} 次，博 3 起会收到转正 offer。暴雷 +2`,f:(g,u)=>{g.money+=u?18:14;g.exp++;g.stats.moon++;if(g.stats.moon===offerNeed(g))say(g,g.year<3?"实习次数够了，但公司只给博 3 以上的人发转正 offer。":"实习次数够了，公司那边在走转正流程。");if(g.rnd()<.2){g.stats.moonCaught++;favAdd(g,-15);say(g,"导师在公司官网的团队合影里看到了你，好感 -15。")}}}
+  moon:{n:"悄悄实习",s:"j",c:[2,2],boom:2,d:u=>`经费 +${u?18:14}，实验 +1；${G&&!G.over&&G.twist==="abroad"?"导师在国外，只有 5%":"20%"} 被导师发现，好感 -15。实习满 ${G&&G.cls&&!G.over?offerNeed(G):12} 次，博 3 起会收到转正 offer。暴雷 +2`,f:(g,u)=>{g.money+=u?18:14;g.exp++;g.stats.moon++;if(g.stats.moon===offerNeed(g))say(g,g.year<3?"实习次数够了，但公司只给博 3 以上的人发转正 offer。":"实习次数够了，公司那边在走转正流程。");if(!meta.moonUsed){meta.moonUsed=1;metaSave()}if(g.rnd()<(g.twist==="abroad"?.05:.2)){g.stats.moonCaught++;favAdd(g,-15);say(g,"导师在公司官网的团队合影里看到了你，好感 -15。")}}}
 };
 const START_DECK=["read","read","exp","exp","write","write","write","slack","allnight","report"];
 /* 出身：决定初始牌组和一点开局差异 */
 const CLASSES={
   std:{n:"本校直博",d:"四平八稳，初始牌组均衡",deck:START_DECK},
-  worker:{n:"大厂回炉",d:"工作三年回来读博。带 2 张“悄悄实习”，经费 +40，实习 9 次（别人要 12 次）就能拿转正 offer；导师好感 45",deck:["read","read","exp","exp","write","write","write","slack","allnight","moon","moon"],f:g=>{g.money+=40;g.fav=45}},
-  acm:{n:"竞赛保送",d:"手速快，头发少。带“祖传代码”和“爆肝”，跑实验成功率 +10%；头发 85",deck:["read","read","exp","legacy","write","write","write","grind","allnight","slack"],f:g=>{g.hair=85}},
-  arts:{n:"跨专业考研",d:"文笔好，代码差。带“套模板”和“洗澡时想到的”；跑实验成功率 -25%",deck:["read","shower","exp","exp","write","write","template","slack","report","allnight"]},
-  social:{n:"学生会主席",d:"谁都认识。带 2 张“请喝奶茶”和“学术社交”，导师好感 55，同门好感 40",deck:["read","read","exp","exp","write","write","slack","report","report","network"],f:g=>{g.fav=55;RKEY.forEach(k=>g.rel[k]=40)}}
+  /* lock：[说明, 判定]，今日种子里全部开放 */
+  worker:{n:"大厂回炉",d:"工作三年回来读博。带 2 张“悄悄实习”，经费 +40，实习 9 次（别人要 12 次）就能拿转正 offer；导师好感 45",deck:["read","read","exp","exp","write","write","write","slack","allnight","moon","moon"],f:g=>{g.money+=40;g.fav=45},lock:["打出过一次“悄悄实习”",()=>!!meta.moonUsed]},
+  acm:{n:"竞赛保送",d:"手速快，头发少。带“祖传代码”和“爆肝”，跑实验成功率 +10%；头发 85",deck:["read","read","exp","legacy","write","write","write","grind","allnight","slack"],f:g=>{g.hair=85},lock:["打满 4 局",()=>(meta.games||0)>4]},
+  arts:{n:"跨专业考研",d:"文笔好，代码差。带“套模板”和“洗澡时想到的”；跑实验成功率 -25%",deck:["read","shower","exp","exp","write","write","template","slack","report","allnight"],lock:["解锁 5 个称号",()=>Object.keys(owned).length>=5]},
+  social:{n:"学生会主席",d:"谁都认识。带 2 张“请喝奶茶”和“学术社交”，导师好感 55，同门好感 40",deck:["read","read","exp","exp","write","write","slack","report","report","network"],f:g=>{g.fav=55;RKEY.forEach(k=>g.rel[k]=40)},lock:["打满 2 局",()=>(meta.games||0)>2]}
 };
 const POOL=Object.keys(CARDS).filter(k=>k!=="allnight");
 /* 局外解锁：这些牌和遗物要先拿到对应称号才会出现（今日种子不受限，保证所有人同一局） */
@@ -395,7 +396,7 @@ const TWISTS={
   swap:{n:"导师换人",d:"院系调整，你被转到了另一位导师名下。规则和考核目标跟着变，导师好感重置为 50。"},
   gptwipe:{n:"领域被冲烂",d:"新一代大模型发布。你已发表论文的引用峰值全部 -40%，手里的点子和实验清零，在审论文录用率 ×0.75。"},
   fib:{n:"经费紧张",d:"学院要求“厉行节约”：本年每回合从第 4 张牌起，每打一张扣经费，按斐波那契递增（1、1、2、3、5、8…），钱不够就打不出。"},
-  abroad:{n:"导师出国访学",d:"有时差，回消息慢：本年导师好感无法增加。"},
+  abroad:{n:"导师出国访学",d:"有时差，回消息慢：本年导师好感无法增加。不过他也管不着你，悄悄实习被发现的概率降到 5%。"},
   sick:{n:"体检报告",d:"医生让你少熬夜：本年头发上限降到 75。"},
   purge:{n:"清理水会",d:"学院不再认 Workshop：本年 Workshop 录用率 ×0.55。"},
   strict:{n:"审稿收紧",d:"投稿量翻倍，录用名额没变：本年所有投稿录用率 ×0.8。"},
@@ -446,6 +447,7 @@ const TITLES=[
   {id:"daji",n:"学术妲己",d:"单局拉大佬挂名 6 次",t:g=>g.stats.bigname>=6},
   {id:"judge",n:"赛博判官",d:"单局当 4 次二号审稿人",t:g=>g.stats.r2>=4},
   {id:"gptson",n:"GPT 之子",d:"用 GPT 润色 10 次且从没被发现",t:g=>g.stats.gpt>=10&&g.stats.gptCaught===0},
+  {id:"wild",n:"野王",d:"单局悄悄实习 10 次",t:g=>g.stats.moon>=10},
   {id:"moon",n:"时间管理大师",d:"悄悄实习 6 次且从没被发现",t:g=>g.stats.moon>=6&&g.stats.moonCaught===0},
   {id:"army",n:"本科生军团",d:"同时带 5 个本科生",t:g=>g.intern>=5},
   {id:"slacker",n:"摸鱼毕业",d:"摸鱼 12 次并顺利毕业",t:(g,o)=>o&&o.kind==="grad"&&g.stats.slack>=12},
@@ -692,7 +694,7 @@ async function newGame(daily){
   {const roles=sample(g,ROLES,3),ts=sample(g,Object.keys(MATES),3);g.mates=ts.map((t,i)=>mkMate(t,roles[i]));
    g.rivals=g.mates.map(m=>({name:m.name,p:MATES[m.t].p,peak:MATES[m.t].peak,tag:MATES[m.t].tag,papers:[]}))}
   screen="map";busy=true;ui.fold=false;render();
-  {const ks=Object.keys(CLASSES),ci=await modal({kicker:"开局 · 出身",title:"你是怎么来读博的？",body:"出身决定初始牌组。",choices:ks.map(k=>({label:CLASSES[k].n,sub:CLASSES[k].d}))});g.cls=ks[ci]}
+  {const all=Object.keys(CLASSES),open=k=>daily||!CLASSES[k].lock||CLASSES[k].lock[1](),ks=all.filter(open),lk=all.filter(k=>!open(k)),ci=await modal({kicker:"开局 · 出身",title:"你是怎么来读博的？",body:"出身决定初始牌组。"+(lk.length?`<br><br><span class="muted">还没解锁：${lk.map(k=>`${CLASSES[k].n}（${CLASSES[k].lock[0]}）`).join("；")}</span>`:""),choices:ks.map(k=>({label:CLASSES[k].n,sub:CLASSES[k].d}))});g.cls=ks[ci]}
   const advs=sample(g,Object.keys(ADVISORS),3);
   const a=await modal({kicker:"开局 · 选导师",title:"三封套磁信都回了",body:"导师决定这一局的规则。",choices:advs.map(k=>({label:ADVISORS[k].n,sub:`${ADVISORS[k].q} ${ADVISORS[k].d}。`}))});
   g.adv=advs[a];
@@ -940,7 +942,7 @@ async function boss(g){
     if(!g.forcedOnce&&g.rnd()<fp){g.forcedOnce=true;const ok=g.fav>=70;
       const i=await modal({kicker:`博${g.year} · 答辩前`,title:"导师：“再留一年，把这个方向做完。”",body:`${esc(ADVISORS[g.adv].n)}不想放人。留下的话，博${g.year+1} 的考核线是 h-index ${nt}，没过就拿不到学位。`,choices:[{label:"服从安排",sub:"延毕一年"},{label:"据理力争",sub:ok?"导师好感不低于 70：一定能走":"导师好感不到 70：三成能走，否则好感 -15，照样延毕"}]});
       if(i===1&&(ok||g.rnd()<.3))stay=false;else{if(i===1)favAdd(g,-15);stay=true;g.stats.forced++}}
-    else{const i=await modal({kicker:`博${g.year} · 答辩前`,title:"可以毕业了",body:"该过的考核都过了。现在走，还是再攒一攒？",choices:[{label:"答辩毕业",sub:"本局结束"},{label:"再沉淀一年",sub:`读博${g.year+1}：考核线 h-index ${nt}，没过就拿不到学位。读到博 8 毕业有专属称号`}]});
+    else{const i=await modal({kicker:`博${g.year} · 答辩前`,title:"可以毕业了",body:"该过的考核都过了。现在走，还是再攒一攒？",choices:[{label:"答辩毕业",sub:"本局结束"},{label:"再沉淀一年",sub:`读博${g.year+1}：考核线 h-index ${nt}，没过就拿不到学位。`}]});
       stay=i===1;if(stay)g.stats.settle++}
     checkTitles(g)}
   if(!stay)return finish(g,"grad");
@@ -1178,7 +1180,7 @@ function viewHome(){
   metaRoll();
   const n=TITLES.filter(t=>owned[t.id]).length;
   return `<section class="panel hero">
-    <div class="kicker">原型 v0.8 · 一局约 15 分钟</div>
+    <div class="kicker">原型 v0.9 · 一局约 15 分钟</div>
     <h1>五年，五次年度考核，<br>比谁的 h-index 高。</h1>
     <p>你是一名 CS / AI 方向的博士生。每年沿着路线图选节点：在工位打牌攒论文，去二手群淘遗物，放假养头发。年底 h-index 不达标就出局。博 2 起每年还有一条变故，专治各种套路。</p>
     <div class="row" style="margin-top:14px">
@@ -1204,7 +1206,7 @@ function viewHome(){
     <div><b>消耗</b>写着“消耗”的牌打出后从牌库永久移除。</div>
     <div><b>流派</b>过牌、卖头发、花好感、砸经费、灌水、憋大招、使阴招，各有各的牌和遗物。</div>
     <div><b>关系</b>导师管录用：哪一站没投稿，组会就掉好感，被拒也掉，归零劝退。三位同门每局随机，称号决定效果；好感到 90 可以表白，成了效果翻倍。</div>
-    <div><b>出身</b>开局先选出身，五种出身的初始牌组和开局条件不一样。</div>
+    <div><b>出身</b>开局先选出身，五种出身的初始牌组和开局条件不一样。除了本校直博，其余四种要解锁；今日种子里全部开放。</div>
     <div><b>毕业</b>博 5 达标就能毕业，也可以再读一年，有的导师还会留人，最多读到博 8，考核线一年比一年高。偷偷实习满 12 次，博 3 起会收到转正 offer，接了也算通关。</div>
     <div><b>暴雷</b>阴招牌（★）一张顶好几张，但会涨暴雷值。每回合学术委员会抽查，被查到两次直接开除。</div>
     <div><b>变故</b>导师换人、领域被冲烂、经费紧张……开年公布，全年有效。</div>
