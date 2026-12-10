@@ -1602,7 +1602,7 @@ function labView(g){
   const board=[{name:"你",c:myC,me:true,n:g.papers.length,h:hIndex(g.papers),up:rateSum(g,g.papers,true)},...g.rivals.map(r=>({name:r.name,c:Math.round(total(r.papers)),n:r.papers.length,h:hIndex(r.papers),up:rateSum(g,r.papers,false)}))].sort((a,b)=>b.c-a.c);
   const mx=Math.max(1,...board.map(b=>b.c)),papers=[...g.papers].sort((a,b)=>rateOf(g,b,true)-rateOf(g,a,true));
   const rows=[...g.review.map(p=>`<div class="paper"><span class="t"><span class="chip rev">在审</span>${esc(p.title)}</span><span class="c muted num">录用率 ${pct(p.p)}<br>${Math.max(1,p.due-g.tick)} 回合后出结果</span></div>`),
-    ...g.drawer.map((p,i)=>`<div class="paper"><span class="t"><span class="chip rev">被拒 ${p.rej} 次</span>${esc(p.title)}</span><span class="c"><button class="btn ghost sm" data-a="resub:${i}" ${g.wri<1||busy||screen!=="work"?"disabled":""}>改投（稿子 1）${pct(accProb(g,p.v,p.bonus))}</button></span></div>`),
+    ...g.drawer.map((p,i)=>`<div class="paper"><span class="t"><span class="chip rev">被拒 ${p.rej} 次</span>${esc(p.title)}</span><span class="c"><button class="btn ghost sm" data-a="resub:${i}" ${g.wri<1||busy||screen!=="work"?"disabled":""}>改投 · 稿子 -1 · 录用率 ${pct(accProb(g,p.v,p.bonus))}</button></span></div>`),
     ...(ui.fold?papers.slice(0,3):papers).map(p=>paperRow(g,p))];
   return `<section class="cols">
     <div class="panel" data-tour="papers"><div class="row between"><div class="kicker">我的论文 ${papers.length} 篇 · h-index <b class="num">${hIndex(g.papers)}</b> · 按当前涨速排序</div>${papers.length>3?`<button class="btn ghost sm" data-a="fold">${ui.fold?`展开全部`:"只看前 3"}</button>`:""}</div>
