@@ -49,6 +49,10 @@ h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0}
 
 .hero h1{font-size:40px;font-weight:900;line-height:1.15}
 .hero p{max-width:36em;margin:10px 0 0}
+.hero .sub{font-family:var(--display);font-size:20px;color:var(--muted);margin-top:6px}
+.brief{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin-top:14px;max-width:52em}
+.brief div{font-size:15px;line-height:1.6;border-left:3px solid var(--accent);padding:2px 0 2px 10px}
+.brief b{display:block;font-family:var(--display);font-size:16px}
 .rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
 .rules div{border-left:3px solid var(--accent);padding:2px 0 2px 10px}
 .rules b{display:block;font-family:var(--display)}
@@ -89,7 +93,7 @@ button.node:hover{transform:translateY(-2px)}
 
 /* 论文、引用榜 */
 .cols{display:grid;grid-template-columns:1.5fr 1fr;gap:14px}
-@media (max-width:640px){.cols{grid-template-columns:1fr}.hero h1{font-size:32px}}
+@media (max-width:640px){.cols{grid-template-columns:1fr}.hero h1{font-size:36px}.hero .sub{font-size:18px}.brief{grid-template-columns:1fr}}
 .plist{max-height:300px;overflow-y:auto;margin-top:6px;padding-right:4px;overscroll-behavior:contain}
 .paper{padding:8px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:baseline}
 .paper:first-child{border-top:0}
@@ -1297,9 +1301,16 @@ function viewHome(){
   metaRoll();
   const n=TITLES.filter(t=>owned[t.id]).length;
   return `<section class="panel hero">
-    <div class="kicker">原型 v0.11 · 一局约 15 分钟</div>
-    <h1>五年，五次年度考核，<br>比谁的 h-index 高。</h1>
-    <p>你是一名 CS / AI 方向的博士生。第一次玩直接点“随机开局”，进去以后会一步步告诉你每块界面是干什么的。每年沿着路线图选节点：在工位打牌攒论文，去二手群淘遗物，放假养头发。年底 h-index 不达标就出局。博 2 起每年还有一条变故，专治各种套路。</p>
+    <div class="kicker">CS / AI 方向 · 卡牌肉鸽 · 一局约 15 分钟 · 原型 v0.11</div>
+    <h1>读博肉鸽</h1>
+    <p class="sub">拿头发换论文，拿论文换学位。</p>
+    <div class="brief">
+      <div><b>看什么</b>h-index：有 N 篇论文各被引至少 N 次，h 就是 N。每年年底考核一次，不够线就分流。</div>
+      <div><b>怎么涨</b>在工位打牌，攒齐点子、实验、稿子去投稿。中了才开始被引，被引先涨后落，所以得一直发。</div>
+      <div><b>怎么寄</b>头发掉光，退学；导师好感归零，劝退；阴招被查两次，开除；年底考核不过，分流。</div>
+      <div><b>怎么赢</b>熬过博 5 答辩毕业，想卷可以读到博 8。偷偷实习拿到 offer 跑路，也算赢。</div>
+    </div>
+    <p class="small muted">第一次玩点“随机开局”，进去以后每块界面都会有引导。</p>
     <div class="row" style="margin-top:14px">
       <button class="btn" data-a="daily">今日种子</button>
       <button class="btn ghost" data-a="rand">随机开局</button>
