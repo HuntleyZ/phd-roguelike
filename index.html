@@ -186,6 +186,10 @@ textarea.share{width:100%;min-height:150px;font:inherit;font-size:13px;padding:8
 .rulebox>.kicker{font-size:14px}
 .rulebox .rules div{font-size:15px;line-height:1.65}
 .rulebox .rules b{font-size:17px;margin-bottom:2px}
+.coupon{margin-top:8px}
+.coupon summary{cursor:pointer;color:var(--link);font-size:14px}
+.coupon p,.coupon li{font-size:14px;line-height:1.65;margin:6px 0}
+.coupon ul{margin:4px 0;padding-left:20px}
 .tip b{font-family:var(--display);color:var(--link);margin-right:8px}
 </style>
 </head>
@@ -1308,7 +1312,17 @@ function viewHome(){
   <section class="panel"><div class="row between"><div><div class="kicker">咖啡券 · 测试版的广告是模拟的</div>
       <div style="margin-top:4px"><b class="num" style="font-size:22px;font-family:var(--display)">${meta.tk}</b> 张 · 今天的免费局还剩 <b class="num">${Math.max(0,FREE_RUNS-meta.runs)}</b>/${FREE_RUNS}</div></div>
       <button class="btn ghost" data-a="ad" ${meta.ad>=AD_CAP?"disabled":""}>看广告领 1 张（今天 ${meta.ad}/${AD_CAP}）</button></div>
-    <p class="small muted" style="margin:8px 0 0">每天前 ${FREE_RUNS} 局免费，之后每局 1 张券。局内可以用券延期重考 1 次、戴假发 1 次、把奖励换一批 2 次，二手群每家店砍一刀 1 次。用过券的局会标“外援”，不算纯净局。券从看广告和每天首次分享战报来；正式版还会有星光币买券和免广告通行证。</p>
+    <details class="coupon"><summary>咖啡券怎么用</summary>
+      <p>每天前 ${FREE_RUNS} 局免费，之后每开一局用 1 张。看广告（每天最多 ${AD_CAP} 次）或每天第一次分享战报都能领券。</p>
+      <p><b>局内可以用券的场景</b></p>
+      <ul>
+        <li><b>戴假发</b>：头发掉光时，头发回到 40，这局继续。每局 1 次。</li>
+        <li><b>延期重考</b>：年度考核只差 1，而且这局的留校察看已经用过时，多打一个工位再考一次。每局 1 次。</li>
+        <li><b>换一批</b>：选新牌或选遗物时，把这几个选项换掉。每局 2 次。</li>
+        <li><b>砍一刀</b>：二手群里把最贵的那件打五折。每家店 1 次。</li>
+      </ul>
+      <p class="muted">每次用券前都会先问你。用过券的局，结算页和分享图上会标“外援”，没用过的是“纯净局”。</p>
+    </details>
   </section>
   <section class="panel rulebox"><h2>规则速查</h2><p class="small muted" style="margin:4px 0 0">不用先读完，开局后有分步引导。忘了某条规则时再回来查。</p>
     <div class="kicker" style="margin-top:10px">基础</div><div class="rules">
