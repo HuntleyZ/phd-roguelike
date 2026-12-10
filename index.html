@@ -182,10 +182,10 @@ textarea.share{width:100%;min-height:150px;font:inherit;font-size:13px;padding:8
 #tour .tour-pop h4{margin:4px 0 6px;font-family:var(--display);font-size:17px}
 #tour .tour-pop p{margin:0 0 10px;font-size:14px;line-height:1.6}
 #tour .tour-pop .row{gap:6px;flex-wrap:wrap}
-.rulebox summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}
-.rulebox summary::-webkit-details-marker{display:none}
-.rulebox summary .kicker::after{content:"  点开 ▾";color:var(--link)}
-.rulebox[open] summary .kicker::after{content:"  收起 ▴"}
+.rulebox h2{font-size:24px;margin:0}
+.rulebox>.kicker{font-size:14px}
+.rulebox .rules div{font-size:15px;line-height:1.65}
+.rulebox .rules b{font-size:17px;margin-bottom:2px}
 .tip b{font-family:var(--display);color:var(--link);margin-right:8px}
 </style>
 </head>
@@ -1310,7 +1310,7 @@ function viewHome(){
       <button class="btn ghost" data-a="ad" ${meta.ad>=AD_CAP?"disabled":""}>看广告领 1 张（今天 ${meta.ad}/${AD_CAP}）</button></div>
     <p class="small muted" style="margin:8px 0 0">每天前 ${FREE_RUNS} 局免费，之后每局 1 张券。局内可以用券延期重考 1 次、戴假发 1 次、把奖励换一批 2 次，二手群每家店砍一刀 1 次。用过券的局会标“外援”，不算纯净局。券从看广告和每天首次分享战报来；正式版还会有星光币买券和免广告通行证。</p>
   </section>
-  <section class="panel"><details class="rulebox"><summary><span class="kicker">规则速查</span> <span class="small muted">不用先读完，开局后有分步引导。忘了某条规则时再回来点开。</span></summary>
+  <section class="panel rulebox"><h2>规则速查</h2><p class="small muted" style="margin:4px 0 0">不用先读完，开局后有分步引导。忘了某条规则时再回来查。</p>
     <div class="kicker" style="margin-top:10px">基础</div><div class="rules">
     <div><b>考核</b>看 h-index：有 N 篇论文各被引至少 N 次，h 就是 N。每篇论文的引用先涨后落，光灌水到后期够不着线，光憋一篇大的也不行。</div>
     <div><b>打牌</b>每回合 3 点精力、抽 5 张，在工位每回合掉 5 根头发，头发 30 以下每回合精力 -1。额外精力每回合有上限，弃牌堆每回合只能洗回一次。</div>
@@ -1326,7 +1326,7 @@ function viewHome(){
     <div><b>出身</b>开局先选出身，五种出身的初始牌组和开局条件不一样。除了本校直博，其余四种要解锁；今日种子里全部开放。</div>
     <div><b>毕业</b>博 5 达标就能毕业，也可以再读一年，有的导师还会留人，最多读到博 8，考核线一年比一年高。偷偷实习满 12 次，博 3 起会收到转正 offer，接了也算通关。</div>
     <div><b>流派</b>过牌、卖头发、花好感、砸经费、灌水、憋大招、使阴招，各有各的牌和遗物。</div>
-  </div></details></section>
+  </div></section>
   <section class="panel"><div class="kicker">称号墙 · 已解锁 ${n}/${TITLES.length}</div>
     <div class="titles">${TITLES.map(t=>`<div class="title ${owned[t.id]?"on":""}"><b>${esc(t.n)}</b>${owned[t.id]?esc(t.d):"？？？"}</div>`).join("")}</div>
   </section>
