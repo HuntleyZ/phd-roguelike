@@ -234,6 +234,13 @@ textarea.share{width:100%;min-height:150px;font:inherit;font-size:13px;padding:8
 .bag-card .cost{grid-row:span 2;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--ink);display:grid;place-items:center;font-size:13px;font-weight:700}
 .bag-card .nm{font-weight:700;font-size:14px}.bag-card .nm i{font-style:normal;color:var(--link)}
 .bag-card .ds{font-size:13px;color:var(--muted);line-height:1.45}
+.fold>summary{cursor:pointer;list-style:none;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary h2{margin:0}
+.fold>summary .more{color:var(--link);font-size:14px;margin-left:auto}
+.fold>summary .more::after{content:" ▾"}
+.fold[open]>summary .more{font-size:0}
+.fold[open]>summary .more::after{content:"收起 ▴";font-size:14px}
 .coupon{margin-top:8px}
 .nm-input{font:inherit;font-size:17px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);width:100%}
 .lbtab{border-collapse:collapse;width:100%;margin-top:12px;font-size:15px}
@@ -1518,12 +1525,12 @@ function viewHome(){
       <p class="muted">每次用券前都会先问你。用过券的局，结算页和分享图上会标“外援”，没用过的是“纯净局”。</p>
     </details>
   </section>
-  <section class="panel rulebox"><h2>规则速查</h2><p class="small muted" style="margin:4px 0 0">不用先读完，开局后有分步引导。打到一半忘了，点游戏里右上角的“？”就能再看这一页。</p>
+  <section class="panel rulebox"><details class="fold"><summary><h2>规则速查</h2><span class="more">点开看</span></summary><p class="small muted" style="margin:4px 0 0">不用先读完，开局后有分步引导。打到一半忘了，点游戏里右上角的“规则速查”就能再看。</p>
   ${rulesHtml()}
-  </section>
-  <section class="panel"><div class="kicker">称号墙 · 已解锁 ${n}/${TITLES.length}</div>
-    <div class="titles">${TITLES.map(t=>`<div class="title ${owned[t.id]?"on":""}"><b>${esc(t.n)}</b>${owned[t.id]?esc(t.d):"？？？"}</div>`).join("")}</div>
-  </section>
+  </details></section>
+  <section class="panel"><details class="fold"><summary><h2>称号墙</h2><span class="muted small">已解锁 ${n}/${TITLES.length}</span><span class="more">点开看</span></summary>
+    <div class="titles" style="margin-top:10px">${TITLES.map(t=>`<div class="title ${owned[t.id]?"on":""}"><b>${esc(t.n)}</b>${owned[t.id]?esc(t.d):"？？？"}</div>`).join("")}</div>
+  </details></section>
   <section class="panel thanks"><b>作者</b><br>HuntleyZ<br><br><b>鸣谢</b><br>Max Hui Bai 的桌游 Publish or Perish 提供了很多启发，推荐大家去玩！<br>感谢朋友们的优化意见：UI 和文案来自橘子吉，数值打磨来自 Dar1ing。也谢谢神之龙和 move 的试玩反馈。</section>`;
 }
 function libItem(name,body,on,lock){return `<div class="title ${on?"on":"off"}"><b>${esc(name)}</b>${on?body:"？？？"}${lock?`<br>未解锁：需要称号“${esc(lock)}”`:""}</div>`}
@@ -1542,7 +1549,7 @@ function statusView(g){
   const adv=ADVISORS[g.adv],c=Math.round(total(g.papers)),t=target(g),h=hIndex(g.papers),k=g.papers.filter(p=>p.cites>=t).length,w=g.work,T=g.twist?TWISTS[g.twist]:null,fee=w?fibFee(g):0;
   return `<section class="panel status">
     <div class="row between"><h2>博${g.year}${w?` · ${NODES[w.type].n} 第 ${w.t}/${w.turns} 回合`:" · 选下一个节点"}</h2>
-      <span class="row"><span class="small muted" title="${esc(adv.d)}">${esc(CLASSES[g.cls].n)} · ${esc(adv.n)}</span><button class="btn ghost sm" data-a="tourhelp" title="引导和规则">？</button><button class="btn ghost sm" data-a="bag" data-tour="bag">牌库与遗物</button><button class="btn ghost sm" data-a="quit">放弃</button></span></div>
+      <span class="row"><span class="small muted" title="${esc(adv.d)}">${esc(CLASSES[g.cls].n)} · ${esc(adv.n)}</span><button class="btn ghost sm" data-a="rules">规则速查</button><button class="btn ghost sm" data-a="bag" data-tour="bag">牌库与遗物</button><button class="btn ghost sm" data-a="quit">放弃</button></span></div>
     ${T?`<div class="twist ${T.good?"good":""}" data-tour="twist"><b>本年变故 · ${esc(T.n)}</b>${esc(T.d)}</div>`:""}
     <div class="goal ${h>=t?"done":""}" data-tour="goal"><div class="row between small"><span>本年考核：h-index <b class="num">${h}</b> / ${t}${g.rookie&&g.year<=2?"（新生保护，目标 -1）":""}</span><span class="muted num">${h>=t?"已达标":`预计年底 h ${projH(g)} · 够线论文 ${k}/${t}`} · 总引用 ${c} <span class="up">+${rateSum(g,g.papers,true).toFixed(1)}</span></span></div><div class="bar"><i style="width:${clamp((h>=t?1:k/t)*100,0,100)}%"></i></div></div>
     <div class="meters">
@@ -1714,10 +1721,9 @@ document.addEventListener("click",e=>{
   if(a==="tournext"){if(tour){tour.i++;if(tour.i>=tour.steps.length)tourEnd(false);else placeTour(true)}return}
   if(a==="tourskip"){tourEnd(false);return}
   if(a==="touroff"){tourEnd(true);return}
-  if(a==="tourhelp"){if(G&&!busy&&!tour){busy=true;modal({kicker:"帮助",title:"需要什么帮助？",body:"",choices:[{label:"重看这一页的引导",sub:"把这一页上每块界面是干什么的再讲一遍"},{label:"规则速查",sub:"考核、打牌、投稿、花色、暴雷……所有规则"},{label:"继续",sub:""}]}).then(async i=>{
-      if(i===1)await modal({kicker:"帮助",title:"规则速查",body:`<div class="rulebox">${rulesHtml()}</div>`,choices:[{label:"回到游戏",sub:""}]});
+  if(a==="rules"){if(G&&!busy&&!tour){busy=true;modal({kicker:"帮助",title:"规则速查",body:`<div class="rulebox">${rulesHtml()}</div>`,choices:[{label:"回到游戏",sub:""},{label:"重看这一页的引导",sub:"把这一页上每块界面是干什么的再讲一遍"}]}).then(i=>{
       busy=false;render();
-      if(i===0){["map1","work1","lab"].forEach(k=>delete tips.seen[k]);tips.off=false;tipsSave();const t=TIPS.find(x=>x[0]===(screen==="map"?(G.year===1&&G.layer===0?"map1":"lab"):"work1"));const steps=t[2](G).filter(st=>document.querySelector(`[data-tour="${st[0]}"]`));if(steps.length){tour={id:t[0],steps,i:0};placeTour(true)}}})}return}
+      if(i===1){["map1","work1","lab"].forEach(k=>delete tips.seen[k]);tips.off=false;tipsSave();const t=TIPS.find(x=>x[0]===(screen==="map"?(G.year===1&&G.layer===0?"map1":"lab"):"work1"));const steps=t[2](G).filter(st=>document.querySelector(`[data-tour="${st[0]}"]`));if(steps.length){tour={id:t[0],steps,i:0};placeTour(true)}}})}return}
   if(tour)return;
   if(a==="resume"){loadRun();return}
   if(a==="rename"){askName(!!me);return}
