@@ -245,6 +245,7 @@ textarea.share{width:100%;min-height:150px;font:inherit;font-size:13px;padding:8
 .toolbar .btn{width:100%}
 .quitbar{text-align:center;margin:18px 0 4px}
 .linkbtn{background:none;border:0;color:var(--muted);text-decoration:underline;font:inherit;font-size:13px;cursor:pointer;padding:6px}
+.dlg-x{position:sticky;top:-6px;align-self:flex-end;margin:-8px -8px -40px 0;z-index:2;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:24px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.15);flex:none}
 .coupon{margin-top:8px}
 .nm-input{font:inherit;font-size:17px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);width:100%}
 .lbtab{border-collapse:collapse;width:100%;margin-top:12px;font-size:15px}
@@ -1462,7 +1463,7 @@ function renderModal(){
   if(!modalState){$modal.innerHTML="";setTimeout(()=>{if(tour)placeTour(false);else tourCheck()},0);return}
   if(tour)$tour.innerHTML="";
   const o=modalState.opts;
-  $modal.innerHTML=`<div class="overlay"><div class="dialog" role="dialog" aria-modal="true">
+  $modal.innerHTML=`<div class="overlay"><div class="dialog" role="dialog" aria-modal="true">${o.x!==undefined?`<button class="dlg-x" data-a="modal:${o.x}" aria-label="关闭">×</button>`:""}
     <div class="kicker">${esc(o.kicker||"")}</div><h3>${esc(o.title)}</h3>${o.body?`<p>${o.body}</p>`:""}
     <div class="choices">${o.choices.map((c,i)=>`<button class="choice" data-a="modal:${i}"><b>${esc(c.label)}</b>${c.sub?`<span>${esc(c.sub)}</span>`:""}</button>`).join("")}</div>
   </div></div>`;
@@ -1747,7 +1748,7 @@ document.addEventListener("click",e=>{
   if(a==="tournext"){if(tour){tour.i++;if(tour.i>=tour.steps.length)tourEnd(false);else placeTour(true)}return}
   if(a==="tourskip"){tourEnd(false);return}
   if(a==="touroff"){tourEnd(true);return}
-  if(a==="rules"){if(G&&!busy&&!tour){busy=true;modal({kicker:"帮助",title:"规则速查",body:`<div class="rulebox">${rulesHtml()}</div>`,choices:[{label:"回到游戏",sub:""},{label:"重看这一页的引导",sub:"把这一页上每块界面是干什么的再讲一遍"}]}).then(i=>{
+  if(a==="rules"){if(G&&!busy&&!tour){busy=true;modal({x:0,kicker:"帮助",title:"规则速查",body:`<div class="rulebox">${rulesHtml()}</div>`,choices:[{label:"回到游戏",sub:""},{label:"重看这一页的引导",sub:"把这一页上每块界面是干什么的再讲一遍"}]}).then(i=>{
       busy=false;render();
       if(i===1){["map1","work1","lab"].forEach(k=>delete tips.seen[k]);tips.off=false;tipsSave();const t=TIPS.find(x=>x[0]===(screen==="map"?(G.year===1&&G.layer===0?"map1":"lab"):"work1"));const steps=t[2](G).filter(st=>document.querySelector(`[data-tour="${st[0]}"]`));if(steps.length){tour={id:t[0],steps,i:0};placeTour(true)}}})}return}
   if(tour)return;
@@ -1776,7 +1777,7 @@ document.addEventListener("click",e=>{
     if(a==="save"){try{const l=document.createElement("a");l.href=im.src;l.download="读博肉鸽战报.png";document.body.appendChild(l);l.click();l.remove();m.textContent="已尝试保存。没反应的话，长按或右键图片保存。"}catch(err){m.textContent="请长按或右键图片保存。"}}
     else{(async()=>{try{if(!im||!navigator.canShare)throw 0;const f=new File([dataBlob(im.src)],"读博肉鸽战报.png",{type:"image/png"});if(!navigator.canShare({files:[f]}))throw 0;await navigator.share({files:[f],text:t.value});m.textContent="已分享。"+shareReward()}
       catch(err){if(err&&err.name==="AbortError")return;try{await navigator.clipboard.writeText(t.value);m.textContent="这里调不起系统分享。文案已复制，图片请长按保存后一起发。"+shareReward()}catch(e2){t.select();m.textContent="这里调不起系统分享。请手动复制文案，长按保存图片。"}}})()}}
-  else if(a==="bag"){if(G&&!busy){busy=true;modal({kicker:"查看",title:"牌库与遗物",body:bagHtml(G),choices:[{label:"关闭",sub:""}]}).then(()=>{busy=false;render()})}}
+  else if(a==="bag"){if(G&&!busy){busy=true;modal({x:0,kicker:"查看",title:"牌库与遗物",body:bagHtml(G),choices:[{label:"关闭",sub:""}]}).then(()=>{busy=false;render()})}}
   else if(a==="copy"){const t=document.getElementById("share-text"),m=document.getElementById("copy-msg");
     try{navigator.clipboard.writeText(t.value).then(()=>{m.textContent="已复制。"+shareReward()},()=>{t.select();m.textContent="复制被拦截，文本已选中，请手动复制"})}
     catch(err){t.select();m.textContent="文本已选中，请手动复制"}}

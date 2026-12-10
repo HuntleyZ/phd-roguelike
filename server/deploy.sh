@@ -86,6 +86,7 @@ ${DOMAIN} {
 	}
 	handle {
 		root * /var/www/phd
+		header Cache-Control "no-cache"
 		file_server
 	}
 }
