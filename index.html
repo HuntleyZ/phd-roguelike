@@ -255,7 +255,7 @@ const SUIT={s:"♠",d:"♦",c:"♣",h:"♥",j:"★"};
 /* 同花：一回合内同一花色打到第 3 张时触发一次 */
 /* 同一回合同花色第 5 张：大同花 */
 const FLUSH5={s:["点子 +1，实验 +2",g=>{g.idea++;g.exp+=2}],d:["稿子 +3",g=>{g.wri+=3}],c:["导师好感 +6，下次投稿录用率 +30%",g=>{favAdd(g,6);g.buffAcc+=.3}],h:["精力 +1，头发 +10",g=>{gainE(g,1);hairAdd(g,10)}],j:["暴雷值 -15",g=>{boomAdd(g,-15)}]};
-const FLUSH={s:["点子 +1",g=>{g.idea++}],d:["稿子 +1",g=>{g.wri++}],c:["导师好感 +4",g=>{favAdd(g,4)}],h:["头发 +6",g=>{hairAdd(g,6)}],j:["下次投稿录用率 +25%",g=>{g.buffAcc+=.25}]};
+const FLUSH={s:["实验 +1",g=>{g.exp++}],d:["稿子 +1",g=>{g.wri++}],c:["导师好感 +4",g=>{favAdd(g,4)}],h:["头发 +6",g=>{hairAdd(g,6)}],j:["下次投稿录用率 +25%",g=>{g.buffAcc+=.25}]};
 const has=(g,r)=>g.relics.includes(r);
 const hairAdd=(g,n)=>{g.hair=Math.min(g.hairCap,g.hair+n)};
 /* self=true：自己作出来的掉发（熬夜、爆肝、刷榜、咖啡），台灯能减免 */
@@ -1340,7 +1340,7 @@ function rulesHtml(){return `    <div class="kicker" style="margin-top:10px">基
     <details class="suitbox"><summary><b>花色</b>牌角的 ♠♦♣♥★。同一回合里同花色凑够张数有奖励，出牌顺序也有讲究。<span class="more">点开看细节</span></summary>
       <p>同一回合里同花色打到第 3 张触发“同花”，打到第 5 张再触发“大同花”，两个奖励都拿：</p>
       <table class="suittab"><tr><th>花色</th><th>同花（第 3 张）</th><th>大同花（第 5 张）</th></tr>
-        <tr><td>♠ 科研</td><td>点子 +1</td><td>点子 +1，实验 +2</td></tr>
+        <tr><td>♠ 科研</td><td>实验 +1</td><td>点子 +1，实验 +2</td></tr>
         <tr><td>♦ 写作</td><td>稿子 +1</td><td>稿子 +3</td></tr>
         <tr><td>♣ 人脉</td><td>导师好感 +4</td><td>导师好感 +6，下次投稿录用率 +30%</td></tr>
         <tr><td>♥ 养生</td><td>头发 +6</td><td>精力 +1，头发 +10</td></tr>
@@ -1491,7 +1491,7 @@ function viewPlay(){
 }
 function bagHtml(g){
   const m={};g.deck.forEach(c=>{const k=cardName(c);m[k]=m[k]||{n:0,d:cardDesc(c)};m[k].n++});
-  return `<b>导师</b><br>${esc(ADVISORS[g.adv].n)}：<span class="muted">${esc(ADVISORS[g.adv].d)}</span><br><br><b>遗物（${g.relics.length} 件）</b><br>${g.relics.map(r=>`${esc(RELICS[r].n)}：<span class="muted">${esc(RELICS[r].d)}</span>`).join("<br>")||"无"}${g.intern?`<br>本科生 ×${g.intern}`:""}<br><br><b>牌库（${g.deck.length} 张）</b><br>${Object.keys(m).map(k=>`${esc(k)} ×${m[k].n}：<span class="muted">${esc(m[k].d)}</span>`).join("<br>")}<br><br><span class="muted small">花色：♠ 科研　♦ 写作　♣ 人脉　♥ 养生　★ 阴招<br>大同花（第 5 张）：♠ 点子 +1 实验 +2　♦ 稿子 +3　♣ 导师好感 +6 录用 +30%　♥ 精力 +1 头发 +10　★ 暴雷 -15<br>同花（一回合同花色第 3 张）：♠ 点子 +1　♦ 稿子 +1　♣ 导师好感 +4　♥ 头发 +6　★ 下次录用 +25%<br>杂色（♠♦♣♥ 都出过）：抽 1 张牌<br>今年各会要的材料：${esc(needText(g))}</span>`;
+  return `<b>导师</b><br>${esc(ADVISORS[g.adv].n)}：<span class="muted">${esc(ADVISORS[g.adv].d)}</span><br><br><b>遗物（${g.relics.length} 件）</b><br>${g.relics.map(r=>`${esc(RELICS[r].n)}：<span class="muted">${esc(RELICS[r].d)}</span>`).join("<br>")||"无"}${g.intern?`<br>本科生 ×${g.intern}`:""}<br><br><b>牌库（${g.deck.length} 张）</b><br>${Object.keys(m).map(k=>`${esc(k)} ×${m[k].n}：<span class="muted">${esc(m[k].d)}</span>`).join("<br>")}<br><br><span class="muted small">花色：♠ 科研　♦ 写作　♣ 人脉　♥ 养生　★ 阴招<br>大同花（第 5 张）：♠ 点子 +1 实验 +2　♦ 稿子 +3　♣ 导师好感 +6 录用 +30%　♥ 精力 +1 头发 +10　★ 暴雷 -15<br>同花（一回合同花色第 3 张）：♠ 实验 +1　♦ 稿子 +1　♣ 导师好感 +4　♥ 头发 +6　★ 下次录用 +25%<br>杂色（♠♦♣♥ 都出过）：抽 1 张牌<br>今年各会要的材料：${esc(needText(g))}</span>`;
 }
 function shareFacts(g,o){const f=[`发了 ${g.papers.length} 篇论文、被拒 ${g.stats.rej} 次`];
   if(g.stats.filial)f.push("被导师说了句“忠孝不能两全”");
