@@ -751,7 +751,7 @@ async function uploadRun(g){const o=g.over;if(!o||!me||!me.token||(typeof window
   catch(e){o.up={state:"err",msg:e.message};if(/身份失效/.test(e.message)){me=null;meSave()}}
   if(screen==="end"&&G===g)render()}
 /* 排行榜页面 */
-let lb={tab:"daily",data:null,err:"",loading:false,from:"home"};
+let lb={tab:"cites",data:null,err:"",loading:false,from:"home"};
 async function loadBoard(){lb.loading=true;lb.err="";lb.data=null;render();
   try{lb.data=await api(lb.tab==="daily"?`/api/board?type=daily&day=${todayLabel()}`:"/api/board?type=cites")}catch(e){lb.err=e.message}
   lb.loading=false;if(screen==="board")render()}
@@ -759,7 +759,7 @@ const KIND_CN={grad:"毕业",fail:"分流",fired:"劝退",bald:"退学",expelled
 function viewBoard(){
   const d=lb.data,mine=d&&me?d.all.indexOf(me.uid)+1:0,inTop=d&&me&&d.rows.some(r=>r.uid===me.uid);
   return `<section class="panel"><div class="row between"><h2>排行榜</h2><button class="btn ghost sm" data-a="lbback">${lb.from==="end"?"回结算页":"回首页"}</button></div>
-    <div class="row" style="margin-top:10px"><button class="btn ${lb.tab==="daily"?"":"ghost"} sm" data-a="lbtab:daily">今日种子 ${todayLabel()}</button><button class="btn ${lb.tab==="cites"?"":"ghost"} sm" data-a="lbtab:cites">全站最高引用</button></div>
+    <div class="row" style="margin-top:10px"><button class="btn ${lb.tab==="cites"?"":"ghost"} sm" data-a="lbtab:cites">全站最高引用</button><button class="btn ${lb.tab==="daily"?"":"ghost"} sm" data-a="lbtab:daily">今日种子 ${todayLabel()}</button></div>
     <p class="small muted" style="margin:8px 0 0">${lb.tab==="daily"?"今天的今日种子局，比 h-index，打平比总引用。每人只算最好的一局。":"所有局里单局总引用最高的一次，随机局和今日种子都算。每人只算最好的一局。"}${me?` 你的名字：<b>${esc(me.name)}</b>`:` 你还没起名字，成绩不会上传。`}</p>
     ${lb.loading?`<p class="muted" style="margin-top:12px">加载中…</p>`:lb.err?`<p style="margin-top:12px">${esc(lb.err)}。游戏本身不受影响。</p><button class="btn ghost sm" data-a="lbtab:${lb.tab}">重试</button>`:
       d&&d.rows.length?`<table class="lbtab"><tr><th>#</th><th>名字</th><th>h</th><th>总引用</th><th>结局</th></tr>${d.rows.map(r=>`<tr class="${me&&r.uid===me.uid?"me":""}"><td>${r.rank}</td><td>${esc(r.name)}${r.aid?` <span class="chip rev">外援</span>`:""}</td><td class="num">${r.h}</td><td class="num">${r.cites}</td><td class="small">博${r.year} ${KIND_CN[r.kind]||""}${lb.tab==="cites"?`<br><span class="muted">${r.mode==="daily"?"今日种子 "+esc(r.day):"随机局"}</span>`:""}</td></tr>`).join("")}</table>
@@ -1756,7 +1756,7 @@ document.addEventListener("click",e=>{
   if(a==="rename"){askName(!!me);return}
   if(a==="setpass"){if(me)askPass();return}
   if(a==="login"){askName(false).then(()=>{});if(nameDlg){nameDlg.mode="login";renderName()}return}
-  if(a==="board"){lb.from=arg||"home";screen="board";loadBoard();return}
+  if(a==="board"){lb.from=arg||"home";lb.tab="cites";screen="board";loadBoard();return}
   if(a==="lbtab"){lb.tab=arg;loadBoard();return}
   if(a==="lbback"){screen=lb.from==="end"&&G&&G.over?"end":"home";render();return}
   if(a==="nameup"){askName(false,"起好名字后，这一局的成绩马上上传。").then(ok=>{if(ok&&G&&G.over)uploadRun(G)});return}
