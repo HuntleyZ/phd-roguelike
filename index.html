@@ -207,6 +207,16 @@ textarea.share{width:100%;min-height:150px;font:inherit;font-size:13px;padding:8
 .suitbox p b{font-family:var(--display);margin-right:6px}
 .rulebox .suitbox{font-size:15px;line-height:1.65}
 .rulebox .suitbox summary b{font-size:17px;margin-bottom:2px}
+#toasts{position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:30;display:flex;flex-direction:column;gap:8px;width:min(360px,calc(100vw - 24px));pointer-events:none}
+.toast{background:var(--card);border:2px solid var(--ink);border-left-width:8px;border-radius:8px;padding:9px 12px;box-shadow:0 6px 18px rgba(0,0,0,.2);display:flex;flex-direction:column;gap:2px;opacity:0;transform:translateY(-10px);transition:opacity .25s,transform .25s}
+.toast.in{opacity:1;transform:none}
+.toast b{font-family:var(--display);font-size:18px}
+.toast span{font-size:14px;line-height:1.5}
+.toast em{font-style:normal;font-weight:700;color:var(--link);font-size:15px}
+.toast.s-d,.toast.s-h{border-color:var(--accent)}
+.toast.s-j{border-color:var(--joker)}
+.toast.big{border-width:3px;border-left-width:10px}
+.toast.big b{font-size:21px}
 .coupon{margin-top:8px}
 .nm-input{font:inherit;font-size:17px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);width:100%}
 .lbtab{border-collapse:collapse;width:100%;margin-top:12px;font-size:15px}
@@ -260,6 +270,22 @@ const SUIT={s:"♠",d:"♦",c:"♣",h:"♥",j:"★"};
 /* 同花：一回合内同一花色打到第 3 张时触发一次 */
 /* 同一回合同花色第 5 张：大同花 */
 const FLUSH5={s:["点子 +1，实验 +2",g=>{g.idea++;g.exp+=2}],d:["稿子 +3",g=>{g.wri+=3}],c:["导师好感 +6，下次投稿录用率 +30%",g=>{favAdd(g,6);g.buffAcc+=.3}],h:["精力 +1，头发 +10",g=>{gainE(g,1);hairAdd(g,10)}],j:["暴雷值 -15",g=>{boomAdd(g,-15)}]};
+/* 同花触发时浮窗里的一句话：[同花, 大同花] */
+const FLAVOR={
+  s:["三组实验连着跑通，组里的 GPU 都愣住了。","整个机房的卡都在跑你的实验，师兄来问是不是集群坏了。"],
+  d:["文思泉涌，Overleaf 编译都跟不上你的手速。","一口气写完了 related work，连参考文献格式都没报错。"],
+  c:["连续三个饭局，导师终于记住了你的名字。","整栋楼都是你的人脉，导师开始主动找你聊方向了。"],
+  h:["养生三连，发际线有了回暖的迹象。","睡饱、吃好、练过腿，整个人容光焕发。"],
+  j:["三连阴招，审稿人好像被你拿捏住了。","手法太干净了，连痕迹都顺手抹掉了。"]};
+/* 浮窗提醒：不挡操作，几秒后自己消失 */
+function toast(suit,head,line,eff,big){
+  if(typeof document==="undefined"||(typeof window!=="undefined"&&window.__bot))return;
+  let box=document.getElementById("toasts");if(!box){box=document.createElement("div");box.id="toasts";box.setAttribute("aria-live","polite");document.body.appendChild(box)}
+  const el=document.createElement("div");el.className=`toast s-${suit}${big?" big":""}`;
+  el.innerHTML=`<b>${esc(head)}</b><span>${esc(line)}</span><em>${esc(eff)}</em>`;
+  box.appendChild(el);while(box.children.length>3)box.firstChild.remove();
+  requestAnimationFrame(()=>el.classList.add("in"));
+  setTimeout(()=>{el.classList.remove("in");setTimeout(()=>el.remove(),300)},big?3600:2800)}
 const FLUSH={s:["实验 +1",g=>{g.exp++}],d:["稿子 +1",g=>{g.wri++}],c:["导师好感 +4",g=>{favAdd(g,4)}],h:["头发 +6",g=>{hairAdd(g,6)}],j:["下次投稿录用率 +25%",g=>{g.buffAcc+=.25}]};
 const has=(g,r)=>g.relics.includes(r);
 const hairAdd=(g,n)=>{g.hair=Math.min(g.hairCap,g.hair+n)};
@@ -985,11 +1011,11 @@ function playCard(i,t){
   if(d.tg&&!t){busy=true;pickTarget(g,c).then(k=>{busy=false;if(k)playCard(g.hand.indexOf(c),k);else render()});return}
   g.energy-=cost;g.money-=fee;g.hand.splice(i,1);if(d.s==="d")g.dDisc=false;
   const twice=!!g.echo&&g.echo===d.s;if(twice)g.echo=null;
-  d.f(g,u,t);if(twice){d.f(g,u,t);say(g,`${d.n}额外生效了一次。`)}if(d.boom){boomAdd(g,d.boom);g.stats.dirty++}
+  d.f(g,u,t);if(twice){d.f(g,u,t);say(g,`${d.n}额外生效了一次。`);toast(d.s,`${SUIT[d.s]} 顺势`,"借着上一张的势头，这张多出了一份力。",`${d.n}额外生效一次`)}if(d.boom){boomAdd(g,d.boom);g.stats.dirty++}
   {const sc=g.suits;sc[d.s]=(sc[d.s]||0)+1;if(sc[d.s]>g.stats.maxSuit)g.stats.maxSuit=sc[d.s];
-   if(sc[d.s]===(has(g,"flush")?2:3)){const F=FLUSH[d.s];F[1](g);if(has(g,"double"))F[1](g);g.stats.flush++;say(g,`同花 ${SUIT[d.s]}：${F[0]}${has(g,"double")?"，翻倍":""}。`)}
-   if(sc[d.s]===(has(g,"flush")?4:5)){const F=FLUSH5[d.s];F[1](g);if(has(g,"double"))F[1](g);g.stats.flush++;say(g,`大同花 ${SUIT[d.s]}：${F[0]}${has(g,"double")?"，翻倍":""}。`)}
-   if(!g.rainbow&&["s","d","c","h"].every(x=>sc[x])){g.rainbow=true;draw(g,1);if(has(g,"palette"))gainE(g,1);say(g,"杂色：四种花色都出过了，抽 1 张牌。")}
+   if(sc[d.s]===(has(g,"flush")?2:3)){const F=FLUSH[d.s];F[1](g);if(has(g,"double"))F[1](g);g.stats.flush++;say(g,`同花 ${SUIT[d.s]}：${F[0]}${has(g,"double")?"，翻倍":""}。`);toast(d.s,`${SUIT[d.s]} ×${sc[d.s]} · 同花`,FLAVOR[d.s][0],F[0]+(has(g,"double")?"（荧光笔：再来一份）":""))}
+   if(sc[d.s]===(has(g,"flush")?4:5)){const F=FLUSH5[d.s];F[1](g);if(has(g,"double"))F[1](g);g.stats.flush++;say(g,`大同花 ${SUIT[d.s]}：${F[0]}${has(g,"double")?"，翻倍":""}。`);toast(d.s,`${SUIT[d.s]} ×${sc[d.s]} · 大同花`,FLAVOR[d.s][1],F[0]+(has(g,"double")?"（荧光笔：再来一份）":""),true)}
+   if(!g.rainbow&&["s","d","c","h"].every(x=>sc[x])){g.rainbow=true;draw(g,1);if(has(g,"palette"))gainE(g,1);say(g,"杂色：四种花色都出过了，抽 1 张牌。");toast("x","♠♦♣♥ · 杂色","科研、写作、人脉、养生一样不落，今天是个全面发展的博士生。","抽 1 张牌"+(has(g,"palette")?"，精力 +1":""))}
    g.lastSuit=d.s}
   g.turnPlays++;if(g.turnPlays>g.stats.maxPlays)g.stats.maxPlays=g.turnPlays;
   if(has(g,"ice")&&cost===0&&!g.iceUsed){g.iceUsed=true;gainE(g,1)}
