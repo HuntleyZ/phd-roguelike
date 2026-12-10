@@ -80,7 +80,7 @@ ${DOMAIN} {
 	}
 	handle /api/* {
 		request_body {
-			max_size 8KB
+			max_size 64KB
 		}
 		reverse_proxy 127.0.0.1:6005
 	}

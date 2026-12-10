@@ -7,6 +7,7 @@
   POST /api/register  {name}                     -> {uid, name, token}
   POST /api/rename    {token, name}              -> {name}
   POST /api/setpass   {token, pass}              -> {ok}      设置或修改口令
+  POST /api/progress  {token, data?}             -> {data}   合并并返回跨设备进度（称号、图鉴、局数、最佳）
   POST /api/login     {name, pass}               -> {uid, name, token, has_pass}  换浏览器时用名字加口令登录
   POST /api/score     {token, mode, day, h, cites, year, kind, title, cls, adv, aid, ver}
                                                  -> {ok, rank_daily?, rank_cites}
@@ -21,13 +22,13 @@ from urllib.parse import urlparse, parse_qs
 DB = os.environ.get("BOARD_DB", "/var/lib/phdboard/board.db")
 HOST = os.environ.get("BOARD_HOST", "127.0.0.1")
 PORT = int(os.environ.get("BOARD_PORT", "6005"))
-MAX_BODY = 4096
+MAX_BODY = 32768
 TOP = 50
 NAME_RE = re.compile(r"^[\w一-鿿·\-. ]{1,12}$")
 KINDS = {"grad", "fail", "fired", "bald", "expelled", "offer"}
 
 # ---------- 限速：每个 IP 每种操作一个滑动窗口 ----------
-LIMITS = {"login": (10, 3600), "setpass": (10, 3600), "register": (5, 3600), "rename": (10, 3600), "score": (40, 3600), "board": (120, 60)}
+LIMITS = {"progress": (240, 3600), "login": (10, 3600), "setpass": (10, 3600), "register": (5, 3600), "rename": (10, 3600), "score": (40, 3600), "board": (120, 60)}
 _hits, _lock = {}, threading.Lock()
 
 
@@ -71,6 +72,7 @@ def init_db():
         CREATE INDEX IF NOT EXISTS i_daily ON scores(mode, day);
         CREATE INDEX IF NOT EXISTS i_uid ON scores(uid);
         CREATE TABLE IF NOT EXISTS tokens(token_hash TEXT PRIMARY KEY, uid TEXT NOT NULL, created INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS progress(uid TEXT PRIMARY KEY, data TEXT NOT NULL, updated INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS fails(name TEXT NOT NULL COLLATE NOCASE, t INTEGER NOT NULL);
         """)
         cols = [r[1] for r in con.execute("PRAGMA table_info(users)")]
@@ -95,6 +97,41 @@ def new_token(con, uid):
     token = secrets.token_urlsafe(32)
     con.execute("INSERT INTO tokens(token_hash,uid,created) VALUES(?,?,?)", (th(token), uid, int(time.time())))
     return token
+
+
+def merge_prog(*parts):
+    """只做并集和取最大值，所以多个设备怎么交错同步都不会丢进度"""
+    out = {"titles": {}, "seen": {"c": {}, "r": {}, "e": {}, "t": {}}, "games": 0, "moon": 0, "best": None}
+    key = lambda k: isinstance(k, str) and 0 < len(k) <= 40
+    for x in parts:
+        if not isinstance(x, dict):
+            continue
+        t = x.get("titles")
+        if isinstance(t, dict):
+            for k in list(t)[:300]:
+                if key(k):
+                    out["titles"][k] = 1
+        sn = x.get("seen")
+        if isinstance(sn, dict):
+            for cat in "cret":
+                d = sn.get(cat)
+                if isinstance(d, dict):
+                    for k in list(d)[:800]:
+                        if key(k):
+                            out["seen"][cat][k] = 1
+        g = intin(x.get("games"), 0, 1000000)
+        if g is not None:
+            out["games"] = max(out["games"], g)
+        if x.get("moon"):
+            out["moon"] = 1
+        b = x.get("best")
+        if isinstance(b, dict):
+            h, c = intin(b.get("h"), 0, 80), intin(b.get("cites"), 0, 200000)
+            if h is not None and c is not None:
+                cur = out["best"]
+                if not cur or (h, c) > (cur["h"], cur["cites"]):
+                    out["best"] = {"h": h, "cites": c, "title": short(b.get("title"), 16), "label": short(b.get("label"), 12)}
+    return out
 
 
 def clean_pass(v):
@@ -257,6 +294,19 @@ class H(BaseHTTPRequestHandler):
                 salt = secrets.token_hex(16)
                 con.execute("UPDATE users SET pw_hash=?, pw_salt=? WHERE uid=?", (hash_pass(pw, salt), salt, me["uid"]))
             return self.send(200, {"ok": True})
+        if path == "/api/progress":
+            if limited(ip, "progress"):
+                return self.send(429, {"error": "太频繁了，过一会儿再试"})
+            with _db_lock, db() as con:
+                me = user_by_token(con, b.get("token"))
+                if not me:
+                    return self.send(401, {"error": "身份失效了，请重新起名"})
+                row = con.execute("SELECT data FROM progress WHERE uid=?", (me["uid"],)).fetchone()
+                old = json.loads(row["data"]) if row else {}
+                merged = merge_prog(old, b.get("data"))
+                con.execute("INSERT INTO progress(uid,data,updated) VALUES(?,?,?) ON CONFLICT(uid) DO UPDATE SET data=excluded.data, updated=excluded.updated",
+                            (me["uid"], json.dumps(merged, ensure_ascii=False), int(time.time())))
+            return self.send(200, {"data": merged})
         if path == "/api/login":
             if limited(ip, "login"):
                 return self.send(429, {"error": "登录太频繁了，一小时后再试"})

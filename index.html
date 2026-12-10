@@ -741,9 +741,24 @@ async function submitName(){const d=nameDlg;if(!d||d.busy)return;const M=d.mode,
     else if(M==="login"){const r=await api("/api/login",{name:v,pass:pw});me={uid:r.uid,name:r.name,token:r.token,pass:true}}
     else{const r=await api("/api/register",pw?{name:v,pass:pw}:{name:v});me={uid:r.uid,name:r.name,token:r.token,pass:!!r.has_pass}}
     meSave();try{localStorage.removeItem("phd-rogue-noname")}catch(e){}
-    nameDlg=null;$modal.innerHTML="";d.res(true);render()}
+    nameDlg=null;$modal.innerHTML="";d.res(true);render();syncProg()}
   catch(e){if(/身份失效/.test(e.message)){me=null;meSave()}d.busy=false;d.err=e.message+(/连不上/.test(e.message)&&M==="reg"?"。可以先不上榜，之后在首页再起名。":"");renderName()}}
 function closeName(){const d=nameDlg;if(!d)return;nameDlg=null;$modal.innerHTML="";if(d.mode==="reg"){try{localStorage.setItem("phd-rogue-noname","1")}catch(e){}}d.res(false);render()}
+/* 跨设备进度：称号（决定出身和卡牌解锁）、图鉴、局数、实习过没有、个人最佳。服务器只做并集和取最大 */
+function progData(){return {titles:owned,seen:{c:seen.c,r:seen.r,e:seen.e,t:seen.t},games:meta.games||0,moon:meta.moonUsed?1:0,best:best||null}}
+function applyProg(d){if(!d)return;
+  const nt=Object.keys(d.titles||{}).filter(k=>!owned[k]);nt.forEach(k=>owned[k]=1);
+  if(nt.length)try{localStorage.setItem("phd-rogue-titles",JSON.stringify(owned))}catch(e){}
+  let ns=0;["c","r","e","t"].forEach(k=>{Object.keys((d.seen||{})[k]||{}).forEach(x=>{if(!seen[k][x]){seen[k][x]=1;ns++}})});
+  if(ns){seen.dirty=true;saveSeen()}
+  if((d.games||0)>(meta.games||0)||(d.moon&&!meta.moonUsed)){meta.games=Math.max(meta.games||0,d.games||0);if(d.moon)meta.moonUsed=1;metaSave()}
+  const b=d.best;if(b&&(!best||b.h>best.h||(b.h===best.h&&b.cites>best.cites))){best=b;try{localStorage.setItem("phd-rogue-best4",JSON.stringify(best))}catch(e){}}
+  return nt.length+ns}
+let syncing=false;
+async function syncProg(){if(!me||!me.token||syncing||(typeof window!=="undefined"&&window.__bot))return;syncing=true;
+  try{const r=await api("/api/progress",{token:me.token,data:progData()});const n=applyProg(r.data);me.synced=Date.now();meSave();if(n&&screen==="home")render()}
+  catch(e){if(/身份失效/.test(e.message)){me=null;meSave();if(screen==="home")render()}}
+  finally{syncing=false}}
 async function uploadRun(g){const o=g.over;if(!o||!me||!me.token||(typeof window!=="undefined"&&window.__bot))return;
   o.up={state:"sending"};if(screen==="end")render();
   try{const r=await api("/api/score",{token:me.token,mode:g.daily?"daily":"rand",day:g.daily?g.label:todayLabel(),h:o.h,cites:o.cites,year:o.year,kind:o.kind,title:o.title,cls:CLASSES[g.cls].n,adv:ADVISORS[g.adv].n,aid:g.aidN>0,ver:VER});
@@ -1446,7 +1461,7 @@ function finish(g,kind){
   checkTitles(g,g.over);
   if(!best||h>best.h||(h===best.h&&cites>best.cites)){best={h,cites,title,label:g.label};try{localStorage.setItem("phd-rogue-best4",JSON.stringify(best))}catch(e){}}
   saveSeen();screen="end";busy=false;g.work=null;render();
-  uploadRun(g);
+  uploadRun(g).then(syncProg);
 }
 
 /* ---------- 渲染 ---------- */
@@ -1531,7 +1546,7 @@ function viewHome(){
   <section class="panel"><div class="row between"><div><div class="kicker">排行榜 · 和朋友比一比</div>
       <div style="margin-top:4px">${me?`你的名字：<b>${esc(me.name)}</b>`:"还没起名字，成绩不会上传"}</div></div>
       <span class="row"><button class="btn ghost" data-a="board:home">看排行榜</button><button class="btn ghost" data-a="rename">${me?"改名":"起个名字"}</button>${me?`<button class="btn ghost" data-a="setpass">${me.pass?"改口令":"设口令"}</button>`:`<button class="btn ghost" data-a="login">已有名字？登录</button>`}</span></div>
-    ${me&&!me.pass?`<p class="small muted" style="margin:8px 0 0">还没设口令：换浏览器或换手机时就找不回这个名字了。设一个口令，以后在别处用名字加口令登录。</p>`:""}</section>
+    ${me&&!me.pass?`<p class="small muted" style="margin:8px 0 0">还没设口令：换浏览器或换手机时就找不回这个名字了。设一个口令，以后在别处用名字加口令登录。</p>`:me?`<p class="small muted" style="margin:8px 0 0">称号、解锁的出身和卡牌、图鉴、个人最佳都跟着名字走，换设备登录后自动找回。</p>`:""}</section>
   <section class="panel"><div class="row between"><div><div class="kicker">咖啡券 · 测试版的广告是模拟的</div>
       <div style="margin-top:4px"><b class="num" style="font-size:22px;font-family:var(--display)">${meta.tk}</b> 张 · 今天的免费局还剩 <b class="num">${Math.max(0,FREE_RUNS-meta.runs)}</b>/${FREE_RUNS}</div></div>
       <button class="btn ghost" data-a="ad" ${meta.ad>=AD_CAP?"disabled":""}>看广告领 1 张（今天 ${meta.ad}/${AD_CAP}）</button></div>
@@ -1784,6 +1799,8 @@ document.addEventListener("click",e=>{
 });
 if(typeof window!=="undefined")window.__api={get G(){return G},get screen(){return screen},get busy(){return busy},newGame,chooseNode,playCard,submit,resubmit,clap,endTurn,canAfford,cardCost,playable,CARDS,RELICS,VENUES,TITLES,TARGETS,TWISTS,todayLabel,viewBoard,uploadRun,saveRun,loadRun,peekRun,clearRun,projH,convert,CLASSES,offerNeed,hIndex,target,PN,MATES,RKEY,NEEDS,expP,accProb,needOf,taxOf,artOf,ARTS,EVENTS,LOCKS,viewLib,render,get meta(){return meta},TIPS,curTip};
 render();
+/* 打开页面时在后台同步一次进度 */
+setTimeout(syncProg,300);
 </script>
 </body>
 </html>
