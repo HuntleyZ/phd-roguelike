@@ -287,13 +287,20 @@ const SUIT={s:"♠",d:"♦",c:"♣",h:"♥",j:"★"};
 /* 同花：一回合内同一花色打到第 3 张时触发一次 */
 /* 同一回合同花色第 5 张：大同花 */
 const FLUSH5={s:["点子 +1，实验 +2",g=>{g.idea++;g.exp+=2}],d:["稿子 +3",g=>{g.wri+=3}],c:["导师好感 +6，下次投稿录用率 +30%",g=>{favAdd(g,6);g.buffAcc+=.3}],h:["精力 +1，头发 +10",g=>{gainE(g,1);hairAdd(g,10)}],j:["暴雷值 -15",g=>{boomAdd(g,-15)}]};
-/* 同花触发时浮窗里的一句话：[同花, 大同花] */
+/* 同花触发时浮窗里的一句话，随机挑一句。只是文案，不用局内随机数，免得影响今日种子 */
 const FLAVOR={
-  s:["三组实验连着跑通，组里的 GPU 都愣住了。","整个机房的卡都在跑你的实验，师兄来问是不是集群坏了。"],
-  d:["文思泉涌，Overleaf 编译都跟不上你的手速。","一口气写完了 related work，连参考文献格式都没报错。"],
-  c:["连续三个饭局，导师终于记住了你的名字。","整栋楼都是你的人脉，导师开始主动找你聊方向了。"],
-  h:["养生三连，发际线有了回暖的迹象。","睡饱、吃好、练过腿，整个人容光焕发。"],
-  j:["三连阴招，审稿人好像被你拿捏住了。","手法太干净了，连痕迹都顺手抹掉了。"]};
+  s:{f:["三组实验连着跑通，组里的 GPU 都愣住了。","baseline 复现成功，连随机种子都对上了。","消融实验一次跑完，没有一个 NaN。","实验结果比预期还好，你开始怀疑是不是代码写错了。","师兄路过看了一眼你的曲线，默默回去改自己的超参了。"],
+     b:["整个机房的卡都在跑你的实验，师兄来问是不是集群坏了。","五组实验全绿，你截图发了朋友圈又秒删。","服务器管理员发来消息：请问你是在挖矿吗？","你的实验日志长到 tensorboard 都卡了。"]},
+  d:{f:["文思泉涌，Overleaf 编译都跟不上你的手速。","摘要一遍写完，导师只改了一个标点。","你终于分清了 affect 和 effect。","连写三段没开知乎，自己都觉得陌生。"],
+     b:["一口气写完了 related work，连参考文献格式都没报错。","八页正文严丝合缝，一个字都不用删。","Grammarly 看完你的稿子，表示没什么可说的。","写作状态好到想顺手把毕业论文也写了。"]},
+  c:{f:["连续三个饭局，导师终于记住了你的名字。","你在走廊和三个大佬打了招呼，其中一个回了。","组会上你的发言被导师点名表扬，同门侧目。","你给导师的朋友圈点了三个赞，时机恰到好处。"],
+     b:["整栋楼都是你的人脉，导师开始主动找你聊方向了。","隔壁组的老师问你要不要来他们组。","你成了实验室群里的气氛担当，导师都在接你的梗。","学院公众号来采访你，标题是《别人家的博士生》。"]},
+  h:{f:["养生三连，发际线有了回暖的迹象。","你连续三天十二点前睡觉，室友以为你病了。","枸杞泡上了，保温杯握紧了。","你去体检，医生说你不像博士生。"],
+     b:["睡饱、吃好、练过腿，整个人容光焕发。","你的头发浓密到可以去拍洗发水广告。","你开始在组里推荐冥想 App，没人理你，但你很平静。","一周没熬夜，导师以为你要退学。"]},
+  j:{f:["三连阴招，审稿人好像被你拿捏住了。","操作太丝滑，连你自己都差点信了。","你学会了在致谢里感谢所有可能的审稿人。"],
+     b:["手法太干净了，连痕迹都顺手抹掉了。","学术委员会的人请你去给他们讲讲风控。","你把 git 历史都改得天衣无缝。"]},
+  x:["科研、写作、人脉、养生一样不落，今天是个全面发展的博士生。","一天之内跑了实验、改了稿、陪了导师、还睡了午觉。","你的时间管理能力让同门怀疑你有分身。","四门功课门门都沾，这才是博士生的平衡之道。"]};
+const pickLine=a=>a[Math.floor(Math.random()*a.length)];
 /* 浮窗提醒：不挡操作，几秒后自己消失 */
 function toast(suit,head,line,eff,big){
   if(typeof document==="undefined"||(typeof window!=="undefined"&&window.__bot))return;
@@ -1028,11 +1035,11 @@ function playCard(i,t){
   if(d.tg&&!t){busy=true;pickTarget(g,c).then(k=>{busy=false;if(k)playCard(g.hand.indexOf(c),k);else render()});return}
   g.energy-=cost;g.money-=fee;g.hand.splice(i,1);if(d.s==="d")g.dDisc=false;
   const twice=!!g.echo&&g.echo===d.s;if(twice)g.echo=null;
-  d.f(g,u,t);if(twice){d.f(g,u,t);say(g,`${d.n}额外生效了一次。`);toast(d.s,`${SUIT[d.s]} 顺势`,"借着上一张的势头，这张多出了一份力。",`${d.n}额外生效一次`)}if(d.boom){boomAdd(g,d.boom);g.stats.dirty++}
+  d.f(g,u,t);if(twice){d.f(g,u,t);say(g,`${d.n}额外生效了一次。`)}if(d.boom){boomAdd(g,d.boom);g.stats.dirty++}
   {const sc=g.suits;sc[d.s]=(sc[d.s]||0)+1;if(sc[d.s]>g.stats.maxSuit)g.stats.maxSuit=sc[d.s];
-   if(sc[d.s]===(has(g,"flush")?2:3)){const F=FLUSH[d.s];F[1](g);if(has(g,"double"))F[1](g);g.stats.flush++;say(g,`同花 ${SUIT[d.s]}：${F[0]}${has(g,"double")?"，翻倍":""}。`);toast(d.s,`${SUIT[d.s]} ×${sc[d.s]} · 同花`,FLAVOR[d.s][0],F[0]+(has(g,"double")?"（荧光笔：再来一份）":""))}
-   if(sc[d.s]===(has(g,"flush")?4:5)){const F=FLUSH5[d.s];F[1](g);if(has(g,"double"))F[1](g);g.stats.flush++;say(g,`大同花 ${SUIT[d.s]}：${F[0]}${has(g,"double")?"，翻倍":""}。`);toast(d.s,`${SUIT[d.s]} ×${sc[d.s]} · 大同花`,FLAVOR[d.s][1],F[0]+(has(g,"double")?"（荧光笔：再来一份）":""),true)}
-   if(!g.rainbow&&["s","d","c","h"].every(x=>sc[x])){g.rainbow=true;draw(g,1);if(has(g,"palette"))gainE(g,1);say(g,"杂色：四种花色都出过了，抽 1 张牌。");toast("x","♠♦♣♥ · 杂色","科研、写作、人脉、养生一样不落，今天是个全面发展的博士生。","抽 1 张牌"+(has(g,"palette")?"，精力 +1":""))}
+   if(sc[d.s]===(has(g,"flush")?2:3)){const F=FLUSH[d.s];F[1](g);if(has(g,"double"))F[1](g);g.stats.flush++;say(g,`同花 ${SUIT[d.s]}：${F[0]}${has(g,"double")?"，翻倍":""}。`);toast(d.s,`${SUIT[d.s]} ×${sc[d.s]} · 同花`,pickLine(FLAVOR[d.s].f),F[0]+(has(g,"double")?"（荧光笔：再来一份）":""))}
+   if(sc[d.s]===(has(g,"flush")?4:5)){const F=FLUSH5[d.s];F[1](g);if(has(g,"double"))F[1](g);g.stats.flush++;say(g,`大同花 ${SUIT[d.s]}：${F[0]}${has(g,"double")?"，翻倍":""}。`);toast(d.s,`${SUIT[d.s]} ×${sc[d.s]} · 大同花`,pickLine(FLAVOR[d.s].b),F[0]+(has(g,"double")?"（荧光笔：再来一份）":""),true)}
+   if(!g.rainbow&&["s","d","c","h"].every(x=>sc[x])){g.rainbow=true;draw(g,1);if(has(g,"palette"))gainE(g,1);say(g,"杂色：四种花色都出过了，抽 1 张牌。");toast("x","♠♦♣♥ · 杂色",pickLine(FLAVOR.x),"抽 1 张牌"+(has(g,"palette")?"，精力 +1":""))}
    g.lastSuit=d.s}
   g.turnPlays++;if(g.turnPlays>g.stats.maxPlays)g.stats.maxPlays=g.turnPlays;
   if(has(g,"ice")&&cost===0&&!g.iceUsed){g.iceUsed=true;gainE(g,1)}
