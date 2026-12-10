@@ -191,6 +191,7 @@ textarea.share{width:100%;min-height:150px;font:inherit;font-size:13px;padding:8
 .rulebox>.kicker{font-size:14px}
 .rulebox .rules div{font-size:15px;line-height:1.65}
 .rulebox .rules b{font-size:17px;margin-bottom:2px}
+.resume{border:2px solid var(--accent)}
 .coupon{margin-top:8px}
 .coupon summary{cursor:pointer;color:var(--link);font-size:14px}
 .coupon p,.coupon li{font-size:14px;line-height:1.65;margin:6px 0}
@@ -213,7 +214,7 @@ textarea.share{width:100%;min-height:150px;font:inherit;font-size:13px;padding:8
 <script>
 "use strict";
 /* ---------- 工具 ---------- */
-function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function mulberry32(a){const f=function(){a|=0;a=a+0x6D2B79F5|0;f.s=a;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};f.s=a;return f}
 const rs=(g,t)=>mulberry32(hashStr(g.seed+":"+t));
 function hashStr(s){let h=1779033703^s.length;for(let i=0;i<s.length;i++){h=Math.imul(h^s.charCodeAt(i),3432918353);h=h<<13|h>>>19}return h>>>0}
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -602,6 +603,19 @@ async function askAid(g,kind,text){
 function shareReward(){metaRoll();if(meta.share)return "";meta.share=1;meta.tk++;metaSave();return " 今日首次分享，咖啡券 +1。"}
 /* 新手提示：按情境一次出一条，看过就不再出 */
 let tips={off:false,seen:{}};try{const z=JSON.parse(localStorage.getItem("phd-rogue-tips")||"null");if(z)tips={off:!!z.off,seen:z.seen||{}}}catch(e){}
+/* 本局自动存档：只在等玩家操作的时候存（选节点、打牌回合中），读档回到那一刻 */
+const RUN_KEY="phd-rogue-run",RUN_V=1;
+function saveRun(){try{const g=G,ix=new Map(g.deck.map((c,i)=>[c,i])),ref=c=>ix.has(c)?{"@d":ix.get(c)}:c;
+  const d={...g,rnd:undefined,rs:g.rnd.s,newTitles:g.newTitles.map(t=>t.id),hand:g.hand.map(ref),drawPile:g.drawPile.map(ref),discard:g.discard.map(ref)};
+  localStorage.setItem(RUN_KEY,JSON.stringify({v:RUN_V,t:Date.now(),screen,g:d}))}catch(e){}}
+function clearRun(){try{localStorage.removeItem(RUN_KEY)}catch(e){}}
+function peekRun(){try{const z=JSON.parse(localStorage.getItem(RUN_KEY)||"null");if(!z||z.v!==RUN_V||!z.g||z.g.over)return null;return z}catch(e){return null}}
+function loadRun(){const z=peekRun();if(!z){clearRun();return false}
+  try{const g=z.g,de=c=>c&&c["@d"]!==undefined?g.deck[c["@d"]]:c;
+    g.rnd=mulberry32(g.rs);delete g.rs;g.hand=g.hand.map(de);g.drawPile=g.drawPile.map(de);g.discard=g.discard.map(de);
+    g.newTitles=g.newTitles.map(id=>TITLES.find(t=>t.id===id)).filter(Boolean);
+    G=g;screen=z.screen==="work"&&g.work?"work":"map";busy=false;modalState=null;tour=null;render();return true}
+  catch(e){clearRun();G=null;screen="home";render();return false}}
 function tipsSave(){try{localStorage.setItem("phd-rogue-tips",JSON.stringify(tips))}catch(e){}}
 const inHand=(g,f)=>screen==="work"&&g.hand.some(c=>f(CARDS[c.id]));
 /* 新手引导：在对的时刻高亮界面上的某一块，旁边弹出说明。每段只出现一次 */
@@ -778,7 +792,7 @@ async function offerCard(g,kicker,title,body){
 
 /* ---------- 开局与地图 ---------- */
 async function newGame(daily){
-  metaRoll();
+  metaRoll();clearRun();
   if(meta.runs>=FREE_RUNS){const ok=await askAid(null,"run",`今天的 ${FREE_RUNS} 局免费次数用完了，再开一局要 1 张咖啡券。`);if(!ok){screen="home";render();return}}
   const rookie=!daily&&(meta.games||0)<2;meta.games=(meta.games||0)+1;
   meta.runs++;metaSave();
@@ -1287,6 +1301,7 @@ function render(){
   $app.innerHTML=screen==="home"?viewHome():screen==="lib"?viewLib():screen==="end"?viewEnd():viewPlay();
   const s2=document.querySelector(".plist");if(s2)s2.scrollTop=top;
   if(tour)placeTour(false);else setTimeout(tourCheck,0);
+  if(G&&G.over)clearRun();else if(G&&!busy&&!modalState&&(screen==="map"||screen==="work"))saveRun();
 }
 function renderModal(){
   if(!modalState){$modal.innerHTML="";setTimeout(()=>{if(tour)placeTour(false);else tourCheck()},0);return}
@@ -1304,6 +1319,7 @@ function rulesHtml(){return `    <div class="kicker" style="margin-top:10px">基
     <div><b>打牌</b>每回合 3 点精力、抽 5 张，在工位每回合掉 5 根头发，头发 30 以下每回合精力 -1。额外精力每回合有上限，弃牌堆每回合只能洗回一次。</div>
     <div><b>投稿</b>凑齐点子、实验、稿子就能投，2 回合后出结果。水会好中引用低，Oral 难中引用高。各会要的材料配比每年变一次。</div>
     <div><b>录用</b>录用率是各种加成连乘，再按会议封顶：Workshop 95%，顶会 85%，Oral 80%。</div>
+    <div><b>存档</b>每次选节点、打出一张牌后都会自动存档。关掉页面再打开，首页点“继续上一局”。</div>
     <div><b>留校察看</b>年度考核只差 1 时，每局有一次留校察看：不出局，但导师好感 -15，明年考核线 +1。</div>
     </div><div class="kicker" style="margin-top:12px">进阶</div><div class="rules">
     <div><b>关系</b>导师管录用：哪一站没投稿，组会就掉好感，被拒也掉，归零劝退。三位同门每局随机，称号决定效果；好感到 90 可以表白，成了效果翻倍。</div>
@@ -1316,9 +1332,12 @@ function rulesHtml(){return `    <div class="kicker" style="margin-top:10px">基
     <div><b>流派</b>过牌、卖头发、花好感、砸经费、灌水、憋大招、使阴招，各有各的牌和遗物。</div>
   </div>`}
 function viewHome(){
-  metaRoll();
+  metaRoll();const sv=peekRun();
   const n=TITLES.filter(t=>owned[t.id]).length;
-  return `<section class="panel hero">
+  return `${sv?`<section class="panel resume"><div class="row between"><div><div class="kicker">上一局还没打完</div>
+      <div style="margin-top:4px">${sv.g.daily?"今日种子 "+esc(sv.g.label):"随机局"} · 博${sv.g.year} 第 ${Math.min(sv.g.layer+1,7)} 站 · h-index ${hIndex(sv.g.papers)}</div>
+      <div class="small muted">${new Date(sv.t).toLocaleString("zh-CN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})} 自动存档</div></div>
+      <button class="btn" data-a="resume">继续上一局</button></div></section>`:""}<section class="panel hero">
     <div class="kicker">CS / AI 方向 · 卡牌肉鸽 · 一局约 15 分钟 · 原型 v0.11</div>
     <h1>读博肉鸽</h1>
     <p class="sub">拿头发换论文，拿论文换学位。</p>
@@ -1330,6 +1349,7 @@ function viewHome(){
       <div><b>怎么赢</b>熬过博 5 答辩毕业，想卷可以读到博 8。偷偷实习拿到 offer 跑路，也算赢。</div>
     </div>
     <p class="small muted">第一次玩点“随机开局”，进去以后每块界面都会有引导。</p>
+
     <div class="row" style="margin-top:14px">
       <button class="btn" data-a="daily">今日种子</button>
       <button class="btn ghost" data-a="rand">随机开局</button>
@@ -1538,12 +1558,13 @@ document.addEventListener("click",e=>{
       busy=false;render();
       if(i===0){["map1","work1","lab"].forEach(k=>delete tips.seen[k]);tips.off=false;tipsSave();const t=TIPS.find(x=>x[0]===(screen==="map"?(G.year===1&&G.layer===0?"map1":"lab"):"work1"));const steps=t[2](G).filter(st=>document.querySelector(`[data-tour="${st[0]}"]`));if(steps.length){tour={id:t[0],steps,i:0};placeTour(true)}}})}return}
   if(tour)return;
-  if(a==="daily")newGame(true);else if(a==="rand")newGame(false);
+  if(a==="resume"){loadRun();return}
+  if(a==="daily"||a==="rand"){const go=()=>newGame(a==="daily");if(peekRun()){busy=true;modal({kicker:"开新局",title:"上一局还没打完",body:"开新局会覆盖上一局的存档。",choices:[{label:"继续上一局",sub:""},{label:"开新局",sub:"上一局作废"}]}).then(i=>{busy=false;if(i===0)loadRun();else go()})}else go();return}
   else if(a==="home"){screen="home";G=null;render()}
   else if(a==="node")chooseNode(+arg);
   else if(a==="play")playCard(+arg);else if(a==="submit")submit(arg);else if(a==="resub")resubmit(+arg);
   else if(a==="clap")clap(+arg);else if(a==="clapall"){if(G)G.claps.forEach((c,i)=>{if(!c.done)clap(i)})}else if(a==="convert")convert();
-  else if(a==="quit"){if(G&&!busy&&!G.over){busy=true;modal({kicker:"放弃本局",title:"确定要退学吗？",body:"这一局不会留下记录，今天用掉的免费局数也不会退回。",choices:[{label:"继续读",sub:""},{label:"退学，回首页",sub:""}]}).then(i=>{busy=false;if(i===1){screen="home";G=null}render()})}}else if(a==="end")endTurn();
+  else if(a==="quit"){if(G&&!busy&&!G.over){busy=true;modal({kicker:"放弃本局",title:"确定要退学吗？",body:"这一局不会留下记录，今天用掉的免费局数也不会退回。",choices:[{label:"继续读",sub:""},{label:"退学，回首页",sub:""}]}).then(i=>{busy=false;if(i===1){screen="home";G=null;clearRun()}render()})}}else if(a==="end")endTurn();
   else if(a==="fold"){ui.fold=!ui.fold;render()}
   else if(a==="lib"){screen="lib";render()}
   else if(a==="tip"){tips.seen[arg]=1;tipsSave();render()}
@@ -1559,7 +1580,7 @@ document.addEventListener("click",e=>{
     try{navigator.clipboard.writeText(t.value).then(()=>{m.textContent="已复制。"+shareReward()},()=>{t.select();m.textContent="复制被拦截，文本已选中，请手动复制"})}
     catch(err){t.select();m.textContent="文本已选中，请手动复制"}}
 });
-if(typeof window!=="undefined")window.__api={get G(){return G},get screen(){return screen},get busy(){return busy},newGame,chooseNode,playCard,submit,resubmit,clap,endTurn,canAfford,cardCost,playable,CARDS,RELICS,VENUES,TITLES,TARGETS,TWISTS,projH,convert,CLASSES,offerNeed,hIndex,target,PN,MATES,RKEY,NEEDS,expP,accProb,needOf,taxOf,artOf,ARTS,EVENTS,LOCKS,viewLib,render,get meta(){return meta},TIPS,curTip};
+if(typeof window!=="undefined")window.__api={get G(){return G},get screen(){return screen},get busy(){return busy},newGame,chooseNode,playCard,submit,resubmit,clap,endTurn,canAfford,cardCost,playable,CARDS,RELICS,VENUES,TITLES,TARGETS,TWISTS,saveRun,loadRun,peekRun,clearRun,projH,convert,CLASSES,offerNeed,hIndex,target,PN,MATES,RKEY,NEEDS,expP,accProb,needOf,taxOf,artOf,ARTS,EVENTS,LOCKS,viewLib,render,get meta(){return meta},TIPS,curTip};
 render();
 </script>
 </body>
