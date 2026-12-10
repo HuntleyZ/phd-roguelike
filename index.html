@@ -1296,8 +1296,25 @@ function renderModal(){
     <div class="kicker">${esc(o.kicker||"")}</div><h3>${esc(o.title)}</h3>${o.body?`<p>${o.body}</p>`:""}
     <div class="choices">${o.choices.map((c,i)=>`<button class="choice" data-a="modal:${i}"><b>${esc(c.label)}</b>${c.sub?`<span>${esc(c.sub)}</span>`:""}</button>`).join("")}</div>
   </div></div>`;
-  const b=$modal.querySelector("button");if(b)b.focus();
+  const b=$modal.querySelector("button");if(b)b.focus({preventScroll:true});const dl=$modal.querySelector(".dialog");if(dl)dl.scrollTop=0;
 }
+/* 规则速查：首页和局内“？”共用 */
+function rulesHtml(){return `    <div class="kicker" style="margin-top:10px">基础</div><div class="rules">
+    <div><b>考核</b>看 h-index：有 N 篇论文各被引至少 N 次，h 就是 N。每篇论文的引用先涨后落，光灌水到后期够不着线，光憋一篇大的也不行。</div>
+    <div><b>打牌</b>每回合 3 点精力、抽 5 张，在工位每回合掉 5 根头发，头发 30 以下每回合精力 -1。额外精力每回合有上限，弃牌堆每回合只能洗回一次。</div>
+    <div><b>投稿</b>凑齐点子、实验、稿子就能投，2 回合后出结果。水会好中引用低，Oral 难中引用高。各会要的材料配比每年变一次。</div>
+    <div><b>录用</b>录用率是各种加成连乘，再按会议封顶：Workshop 95%，顶会 85%，Oral 80%。</div>
+    <div><b>留校察看</b>年度考核只差 1 时，每局有一次留校察看：不出局，但导师好感 -15，明年考核线 +1。</div>
+    </div><div class="kicker" style="margin-top:12px">进阶</div><div class="rules">
+    <div><b>关系</b>导师管录用：哪一站没投稿，组会就掉好感，被拒也掉，归零劝退。三位同门每局随机，称号决定效果；好感到 90 可以表白，成了效果翻倍。</div>
+    <div><b>花色</b>一回合里同一花色打到第 3 张有“同花”，第 5 张有“大同花”；♠♦♣♥ 四种都出过再抽 1 张牌。有的牌会让下一张某花色的牌额外生效一次，或者看上一张出的是什么花色，出牌顺序有讲究。</div>
+    <div><b>消耗</b>写着“消耗”的牌打出后从牌库永久移除。</div>
+    <div><b>暴雷</b>阴招牌（★）一张顶好几张，但会涨暴雷值。每回合学术委员会抽查，被查到两次直接开除。</div>
+    <div><b>变故</b>导师换人、领域被冲烂、经费紧张……开年公布，全年有效。</div>
+    <div><b>出身</b>开局先选出身，五种出身的初始牌组和开局条件不一样。除了本校直博，其余四种要解锁；今日种子里全部开放。</div>
+    <div><b>毕业</b>博 5 达标就能毕业，也可以再读一年，有的导师还会留人，最多读到博 8，考核线一年比一年高。偷偷实习满 12 次，博 3 起会收到转正 offer，接了也算通关。</div>
+    <div><b>流派</b>过牌、卖头发、花好感、砸经费、灌水、憋大招、使阴招，各有各的牌和遗物。</div>
+  </div>`}
 function viewHome(){
   metaRoll();
   const n=TITLES.filter(t=>owned[t.id]).length;
@@ -1337,23 +1354,9 @@ function viewHome(){
       <p class="muted">每次用券前都会先问你。用过券的局，结算页和分享图上会标“外援”，没用过的是“纯净局”。</p>
     </details>
   </section>
-  <section class="panel rulebox"><h2>规则速查</h2><p class="small muted" style="margin:4px 0 0">不用先读完，开局后有分步引导。忘了某条规则时再回来查。</p>
-    <div class="kicker" style="margin-top:10px">基础</div><div class="rules">
-    <div><b>考核</b>看 h-index：有 N 篇论文各被引至少 N 次，h 就是 N。每篇论文的引用先涨后落，光灌水到后期够不着线，光憋一篇大的也不行。</div>
-    <div><b>打牌</b>每回合 3 点精力、抽 5 张，在工位每回合掉 5 根头发，头发 30 以下每回合精力 -1。额外精力每回合有上限，弃牌堆每回合只能洗回一次。</div>
-    <div><b>投稿</b>凑齐点子、实验、稿子就能投，2 回合后出结果。水会好中引用低，Oral 难中引用高。各会要的材料配比每年变一次。</div>
-    <div><b>录用</b>录用率是各种加成连乘，再按会议封顶：Workshop 95%，顶会 85%，Oral 80%。</div>
-    <div><b>留校察看</b>年度考核只差 1 时，每局有一次留校察看：不出局，但导师好感 -15，明年考核线 +1。</div>
-    </div><div class="kicker" style="margin-top:12px">进阶</div><div class="rules">
-    <div><b>关系</b>导师管录用：哪一站没投稿，组会就掉好感，被拒也掉，归零劝退。三位同门每局随机，称号决定效果；好感到 90 可以表白，成了效果翻倍。</div>
-    <div><b>花色</b>一回合里同一花色打到第 3 张有“同花”，第 5 张有“大同花”；♠♦♣♥ 四种都出过再抽 1 张牌。有的牌会让下一张某花色的牌额外生效一次，或者看上一张出的是什么花色，出牌顺序有讲究。</div>
-    <div><b>消耗</b>写着“消耗”的牌打出后从牌库永久移除。</div>
-    <div><b>暴雷</b>阴招牌（★）一张顶好几张，但会涨暴雷值。每回合学术委员会抽查，被查到两次直接开除。</div>
-    <div><b>变故</b>导师换人、领域被冲烂、经费紧张……开年公布，全年有效。</div>
-    <div><b>出身</b>开局先选出身，五种出身的初始牌组和开局条件不一样。除了本校直博，其余四种要解锁；今日种子里全部开放。</div>
-    <div><b>毕业</b>博 5 达标就能毕业，也可以再读一年，有的导师还会留人，最多读到博 8，考核线一年比一年高。偷偷实习满 12 次，博 3 起会收到转正 offer，接了也算通关。</div>
-    <div><b>流派</b>过牌、卖头发、花好感、砸经费、灌水、憋大招、使阴招，各有各的牌和遗物。</div>
-  </div></section>
+  <section class="panel rulebox"><h2>规则速查</h2><p class="small muted" style="margin:4px 0 0">不用先读完，开局后有分步引导。打到一半忘了，点游戏里右上角的“？”就能再看这一页。</p>
+  ${rulesHtml()}
+  </section>
   <section class="panel"><div class="kicker">称号墙 · 已解锁 ${n}/${TITLES.length}</div>
     <div class="titles">${TITLES.map(t=>`<div class="title ${owned[t.id]?"on":""}"><b>${esc(t.n)}</b>${owned[t.id]?esc(t.d):"？？？"}</div>`).join("")}</div>
   </section>
@@ -1375,7 +1378,7 @@ function statusView(g){
   const adv=ADVISORS[g.adv],c=Math.round(total(g.papers)),t=target(g),h=hIndex(g.papers),k=g.papers.filter(p=>p.cites>=t).length,w=g.work,T=g.twist?TWISTS[g.twist]:null,fee=w?fibFee(g):0;
   return `<section class="panel status">
     <div class="row between"><h2>博${g.year}${w?` · ${NODES[w.type].n} 第 ${w.t}/${w.turns} 回合`:" · 选下一个节点"}</h2>
-      <span class="row"><span class="small muted" title="${esc(adv.d)}">${esc(CLASSES[g.cls].n)} · ${esc(adv.n)}</span><button class="btn ghost sm" data-a="tourhelp" title="新手引导">？</button><button class="btn ghost sm" data-a="bag" data-tour="bag">牌库与遗物</button><button class="btn ghost sm" data-a="quit">放弃</button></span></div>
+      <span class="row"><span class="small muted" title="${esc(adv.d)}">${esc(CLASSES[g.cls].n)} · ${esc(adv.n)}</span><button class="btn ghost sm" data-a="tourhelp" title="引导和规则">？</button><button class="btn ghost sm" data-a="bag" data-tour="bag">牌库与遗物</button><button class="btn ghost sm" data-a="quit">放弃</button></span></div>
     ${T?`<div class="twist ${T.good?"good":""}" data-tour="twist"><b>本年变故 · ${esc(T.n)}</b>${esc(T.d)}</div>`:""}
     <div class="goal ${h>=t?"done":""}" data-tour="goal"><div class="row between small"><span>本年考核：h-index <b class="num">${h}</b> / ${t}${g.rookie&&g.year<=2?"（新生保护，目标 -1）":""}</span><span class="muted num">${h>=t?"已达标":`预计年底 h ${projH(g)} · 够线论文 ${k}/${t}`} · 总引用 ${c} <span class="up">+${rateSum(g,g.papers,true).toFixed(1)}</span></span></div><div class="bar"><i style="width:${clamp((h>=t?1:k/t)*100,0,100)}%"></i></div></div>
     <div class="meters">
@@ -1530,7 +1533,10 @@ document.addEventListener("click",e=>{
   if(a==="tournext"){if(tour){tour.i++;if(tour.i>=tour.steps.length)tourEnd(false);else placeTour(true)}return}
   if(a==="tourskip"){tourEnd(false);return}
   if(a==="touroff"){tourEnd(true);return}
-  if(a==="tourhelp"){if(G&&!busy){["map1","work1","lab"].forEach(k=>delete tips.seen[k]);tips.off=false;tipsSave();tour=null;const t=TIPS.find(x=>x[0]===(screen==="map"?(G.year===1&&G.layer===0?"map1":"lab"):"work1"));const steps=t[2](G).filter(st=>document.querySelector(`[data-tour="${st[0]}"]`));if(steps.length){tour={id:t[0],steps,i:0};placeTour(true)}}return}
+  if(a==="tourhelp"){if(G&&!busy&&!tour){busy=true;modal({kicker:"帮助",title:"需要什么帮助？",body:"",choices:[{label:"重看这一页的引导",sub:"把这一页上每块界面是干什么的再讲一遍"},{label:"规则速查",sub:"考核、打牌、投稿、花色、暴雷……所有规则"},{label:"继续",sub:""}]}).then(async i=>{
+      if(i===1)await modal({kicker:"帮助",title:"规则速查",body:`<div class="rulebox">${rulesHtml()}</div>`,choices:[{label:"回到游戏",sub:""}]});
+      busy=false;render();
+      if(i===0){["map1","work1","lab"].forEach(k=>delete tips.seen[k]);tips.off=false;tipsSave();const t=TIPS.find(x=>x[0]===(screen==="map"?(G.year===1&&G.layer===0?"map1":"lab"):"work1"));const steps=t[2](G).filter(st=>document.querySelector(`[data-tour="${st[0]}"]`));if(steps.length){tour={id:t[0],steps,i:0};placeTour(true)}}})}return}
   if(tour)return;
   if(a==="daily")newGame(true);else if(a==="rand")newGame(false);
   else if(a==="home"){screen="home";G=null;render()}
