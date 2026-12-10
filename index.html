@@ -208,6 +208,11 @@ textarea.share{width:100%;min-height:150px;font:inherit;font-size:13px;padding:8
 .rulebox .suitbox{font-size:15px;line-height:1.65}
 .rulebox .suitbox summary b{font-size:17px;margin-bottom:2px}
 .coupon{margin-top:8px}
+.nm-input{font:inherit;font-size:17px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);width:100%}
+.lbtab{border-collapse:collapse;width:100%;margin-top:12px;font-size:15px}
+.lbtab th,.lbtab td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left;vertical-align:top}
+.lbtab th{font-family:var(--display)}
+.lbtab tr.me td{background:color-mix(in srgb,var(--accent) 10%,transparent);font-weight:700}
 .coupon summary{cursor:pointer;color:var(--link);font-size:14px}
 .coupon p,.coupon li{font-size:14px;line-height:1.65;margin:6px 0}
 .coupon ul{margin:4px 0;padding-left:20px}
@@ -215,10 +220,10 @@ textarea.share{width:100%;min-height:150px;font:inherit;font-size:13px;padding:8
 </style>
 </head>
 <body>
-<div class="band"><div class="band-in"><b>读博肉鸽</b><span>Under review as a prototype · v0.11 · CS / AI 方向</span></div></div>
+<div class="band"><div class="band-in"><b>读博肉鸽</b><span>Under review as a prototype · v0.12 · CS / AI 方向</span></div></div>
 <div class="wrap" id="app">
   <section class="panel hero">
-    <div class="kicker">原型 v0.11</div>
+    <div class="kicker">原型 v0.12</div>
     <h1>五年，五次年度考核，<br>比谁的 h-index 高。</h1>
     <p>正在加载…</p>
   </section>
@@ -631,6 +636,63 @@ function loadRun(){const z=peekRun();if(!z){clearRun();return false}
     g.newTitles=g.newTitles.map(id=>TITLES.find(t=>t.id===id)).filter(Boolean);
     G=g;screen=z.screen==="work"&&g.work?"work":"map";busy=false;modalState=null;tour=null;render();return true}
   catch(e){clearRun();G=null;screen="home";render();return false}}
+/* 排行榜：朋友之间小范围比一比。服务器只存昵称和成绩 */
+const API="https://43-134-59-233.sslip.io",VER="0.12";
+let me=null;try{me=JSON.parse(localStorage.getItem("phd-rogue-me")||"null")}catch(e){}
+function meSave(){try{localStorage.setItem("phd-rogue-me",JSON.stringify(me))}catch(e){}}
+const noName=()=>{try{return localStorage.getItem("phd-rogue-noname")==="1"}catch(e){return false}};
+function todayLabel(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`}
+async function api(path,body){
+  if(typeof fetch!=="function")throw new Error("这个环境不能联网");
+  const ctl=typeof AbortController!=="undefined"?new AbortController():null,tm=setTimeout(()=>ctl&&ctl.abort(),8000);
+  try{const r=await fetch(API+path,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:ctl&&ctl.signal}:{signal:ctl&&ctl.signal});
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||`服务器返回 ${r.status}`);return j}
+  catch(e){if(e.name==="AbortError"||/fetch|network|load failed/i.test(e.message))throw new Error("连不上排行榜服务器");throw e}
+  finally{clearTimeout(tm)}}
+/* 起名弹窗：自己画在弹窗层上，带输入框 */
+let nameDlg=null;
+function askName(rename,why){return new Promise(res=>{nameDlg={res,err:"",busy:false,rename,why:why||"",val:me&&me.name||""};renderName()})}
+function renderName(){if(!nameDlg)return;const d=nameDlg;
+  $modal.innerHTML=`<div class="overlay"><div class="dialog" role="dialog" aria-modal="true"><div class="kicker">排行榜</div><h3>${d.rename?"改个名字":"给自己起个名字"}</h3>
+    <p>${esc(d.why||"排行榜上显示这个名字，朋友们靠它认出你。")}1 到 12 个字，可以用中文、字母和数字。</p>
+    <input id="nm" class="nm-input" maxlength="12" value="${esc(d.val)}" placeholder="比如：秃头研究生" autocomplete="off">
+    <p class="small" style="color:var(--accent);min-height:1.3em;margin:0">${esc(d.err)}</p>
+    <div class="row"><button class="btn" data-a="nameok" ${d.busy?"disabled":""}>${d.busy?"提交中…":"就叫这个"}</button><button class="btn ghost" data-a="nameskip">${d.rename?"取消":"先不上榜"}</button></div></div></div>`;
+  const i=document.getElementById("nm");if(i){i.focus();i.addEventListener("keydown",e=>{if(e.key==="Enter")submitName()});i.addEventListener("input",()=>{d.val=i.value})}}
+async function submitName(){const d=nameDlg;if(!d||d.busy)return;const v=(d.val||"").trim();if(!v){d.err="名字不能为空";return renderName()}
+  d.busy=true;d.err="";renderName();
+  try{if(me&&me.token){const r=await api("/api/rename",{token:me.token,name:v});me.name=r.name}
+    else{const r=await api("/api/register",{name:v});me={uid:r.uid,name:r.name,token:r.token}}
+    meSave();nameDlg=null;$modal.innerHTML="";d.res(true);render()}
+  catch(e){if(/身份失效/.test(e.message)){me=null;meSave()}d.busy=false;d.err=e.message+(/连不上/.test(e.message)&&!d.rename?"。可以先不上榜，之后在首页再起名。":"");renderName()}}
+function closeName(){const d=nameDlg;if(!d)return;nameDlg=null;$modal.innerHTML="";if(!d.rename){try{localStorage.setItem("phd-rogue-noname","1")}catch(e){}}d.res(false);render()}
+async function uploadRun(g){const o=g.over;if(!o||!me||!me.token||(typeof window!=="undefined"&&window.__bot))return;
+  o.up={state:"sending"};if(screen==="end")render();
+  try{const r=await api("/api/score",{token:me.token,mode:g.daily?"daily":"rand",day:g.daily?g.label:todayLabel(),h:o.h,cites:o.cites,year:o.year,kind:o.kind,title:o.title,cls:CLASSES[g.cls].n,adv:ADVISORS[g.adv].n,aid:g.aidN>0,ver:VER});
+    o.up={state:"ok",...r}}
+  catch(e){o.up={state:"err",msg:e.message};if(/身份失效/.test(e.message)){me=null;meSave()}}
+  if(screen==="end"&&G===g)render()}
+/* 排行榜页面 */
+let lb={tab:"daily",data:null,err:"",loading:false,from:"home"};
+async function loadBoard(){lb.loading=true;lb.err="";lb.data=null;render();
+  try{lb.data=await api(lb.tab==="daily"?`/api/board?type=daily&day=${todayLabel()}`:"/api/board?type=cites")}catch(e){lb.err=e.message}
+  lb.loading=false;if(screen==="board")render()}
+const KIND_CN={grad:"毕业",fail:"分流",fired:"劝退",bald:"退学",expelled:"开除",offer:"上岸"};
+function viewBoard(){
+  const d=lb.data,mine=d&&me?d.all.indexOf(me.uid)+1:0,inTop=d&&me&&d.rows.some(r=>r.uid===me.uid);
+  return `<section class="panel"><div class="row between"><h2>排行榜</h2><button class="btn ghost sm" data-a="lbback">${lb.from==="end"?"回结算页":"回首页"}</button></div>
+    <div class="row" style="margin-top:10px"><button class="btn ${lb.tab==="daily"?"":"ghost"} sm" data-a="lbtab:daily">今日种子 ${todayLabel()}</button><button class="btn ${lb.tab==="cites"?"":"ghost"} sm" data-a="lbtab:cites">全站最高引用</button></div>
+    <p class="small muted" style="margin:8px 0 0">${lb.tab==="daily"?"今天的今日种子局，比 h-index，打平比总引用。每人只算最好的一局。":"所有局里单局总引用最高的一次，随机局和今日种子都算。每人只算最好的一局。"}${me?` 你的名字：<b>${esc(me.name)}</b>`:` 你还没起名字，成绩不会上传。`}</p>
+    ${lb.loading?`<p class="muted" style="margin-top:12px">加载中…</p>`:lb.err?`<p style="margin-top:12px">${esc(lb.err)}。游戏本身不受影响。</p><button class="btn ghost sm" data-a="lbtab:${lb.tab}">重试</button>`:
+      d&&d.rows.length?`<table class="lbtab"><tr><th>#</th><th>名字</th><th>h</th><th>总引用</th><th>结局</th></tr>${d.rows.map(r=>`<tr class="${me&&r.uid===me.uid?"me":""}"><td>${r.rank}</td><td>${esc(r.name)}${r.aid?` <span class="chip rev">外援</span>`:""}</td><td class="num">${r.h}</td><td class="num">${r.cites}</td><td class="small">博${r.year} ${KIND_CN[r.kind]||""}${lb.tab==="cites"?`<br><span class="muted">${r.mode==="daily"?"今日种子 "+esc(r.day):"随机局"}</span>`:""}</td></tr>`).join("")}</table>
+      ${me&&mine&&!inTop?`<p class="small" style="margin-top:8px">你排第 ${mine} 名，共 ${d.total} 人。</p>`:`<p class="small muted" style="margin-top:8px">共 ${d.total} 人上榜。</p>`}`:
+      `<p class="muted" style="margin-top:12px">${lb.tab==="daily"?"今天还没有人交今日种子的成绩。":"还没有人上传成绩。"}</p>`}
+  </section>`}
+function boardLine(g){const o=g.over,u=o.up;
+  if(!me)return `<p class="small" style="margin:6px 0 0">还没起名字，这局成绩没上传。 <button class="btn ghost sm" data-a="nameup">起个名字并上传</button></p>`;
+  if(!u||u.state==="sending")return `<p class="small muted" style="margin:6px 0 0">正在上传成绩…</p>`;
+  if(u.state==="err")return `<p class="small" style="margin:6px 0 0">成绩上传失败：${esc(u.msg)}。 <button class="btn ghost sm" data-a="reup">重试</button></p>`;
+  return `<p class="small" style="margin:6px 0 0">已上传。${u.rank_daily?`今日种子第 <b>${u.rank_daily}</b>/${u.total_daily} 名，`:""}全站最高引用第 <b>${u.rank_cites}</b>/${u.total_cites} 名。 <button class="btn ghost sm" data-a="board:end">看排行榜</button></p>`}
 function tipsSave(){try{localStorage.setItem("phd-rogue-tips",JSON.stringify(tips))}catch(e){}}
 const inHand=(g,f)=>screen==="work"&&g.hand.some(c=>f(CARDS[c.id]));
 /* 新手引导：在对的时刻高亮界面上的某一块，旁边弹出说明。每段只出现一次 */
@@ -1306,6 +1368,7 @@ function finish(g,kind){
   checkTitles(g,g.over);
   if(!best||h>best.h||(h===best.h&&cites>best.cites)){best={h,cites,title,label:g.label};try{localStorage.setItem("phd-rogue-best4",JSON.stringify(best))}catch(e){}}
   saveSeen();screen="end";busy=false;g.work=null;render();
+  uploadRun(g);
 }
 
 /* ---------- 渲染 ---------- */
@@ -1313,7 +1376,7 @@ const $app=document.getElementById("app"),$modal=document.getElementById("modal"
 function render(){
   if(typeof window!=="undefined"&&window.__bot)return;
   const sc=document.querySelector(".plist"),top=sc?sc.scrollTop:0;
-  $app.innerHTML=screen==="home"?viewHome():screen==="lib"?viewLib():screen==="end"?viewEnd():viewPlay();
+  $app.innerHTML=screen==="home"?viewHome():screen==="lib"?viewLib():screen==="board"?viewBoard():screen==="end"?viewEnd():viewPlay();
   const s2=document.querySelector(".plist");if(s2)s2.scrollTop=top;
   if(tour)placeTour(false);else setTimeout(tourCheck,0);
   if(G&&G.over)clearRun();else if(G&&!busy&&!modalState&&(screen==="map"||screen==="work"))saveRun();
@@ -1334,6 +1397,7 @@ function rulesHtml(){return `    <div class="kicker" style="margin-top:10px">基
     <div><b>打牌</b>每回合 3 点精力、抽 5 张，在工位每回合掉 5 根头发，头发 30 以下每回合精力 -1。额外精力每回合有上限，弃牌堆每回合只能洗回一次。</div>
     <div><b>投稿</b>凑齐点子、实验、稿子就能投，2 回合后出结果。水会好中引用低，Oral 难中引用高。各会要的材料配比每年变一次。</div>
     <div><b>录用</b>录用率是各种加成连乘，再按会议封顶：Workshop 95%，顶会 85%，Oral 80%。</div>
+    <div><b>排行榜</b>第一次开局时起个名字，每局结束自动上传成绩。今日种子按 h-index 排，另有全站单局最高总引用榜。中途放弃的局不上传。</div>
     <div><b>存档</b>每次选节点、打出一张牌后都会自动存档。关掉页面再打开，首页点“继续上一局”。</div>
     <div><b>留校察看</b>年度考核只差 1 时，每局有一次留校察看：不出局，但导师好感 -15，明年考核线 +1。</div>
     </div><div class="kicker" style="margin-top:12px">进阶</div><div class="rules">
@@ -1365,7 +1429,7 @@ function viewHome(){
       <div style="margin-top:4px">${sv.g.daily?"今日种子 "+esc(sv.g.label):"随机局"} · 博${sv.g.year} 第 ${Math.min(sv.g.layer+1,7)} 站 · h-index ${hIndex(sv.g.papers)}</div>
       <div class="small muted">${new Date(sv.t).toLocaleString("zh-CN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})} 自动存档</div></div>
       <button class="btn" data-a="resume">继续上一局</button></div></section>`:""}<section class="panel hero">
-    <div class="kicker">CS / AI 方向 · 卡牌肉鸽 · 一局约 15 分钟 · 原型 v0.11</div>
+    <div class="kicker">CS / AI 方向 · 卡牌肉鸽 · 一局约 15 分钟 · 原型 v0.12</div>
     <h1>读博肉鸽</h1>
     <p class="sub">拿头发换论文，拿论文换学位。</p>
     <p class="intro">恭喜你成为一名 CS / AI 方向的博一新生。录取通知还没捂热，导师的消息先到了：“周一组会，讲讲你的 idea。”接下来五年，你要搞清楚这四件事：</p>
@@ -1386,6 +1450,9 @@ function viewHome(){
     </div>
     <p class="small muted">今日种子：当天所有人面对同一组导师、同门、路线图和变故；走到同一站，遇到的事件、商品、遗物和同门发文也一样。比 h-index，打平再比总引用。</p>
   </section>
+  <section class="panel"><div class="row between"><div><div class="kicker">排行榜 · 和朋友比一比</div>
+      <div style="margin-top:4px">${me?`你的名字：<b>${esc(me.name)}</b>`:"还没起名字，成绩不会上传"}</div></div>
+      <span class="row"><button class="btn ghost" data-a="board:home">看排行榜</button><button class="btn ghost" data-a="rename">${me?"改名":"起个名字"}</button></span></div></section>
   <section class="panel"><div class="row between"><div><div class="kicker">咖啡券 · 测试版的广告是模拟的</div>
       <div style="margin-top:4px"><b class="num" style="font-size:22px;font-family:var(--display)">${meta.tk}</b> 张 · 今天的免费局还剩 <b class="num">${Math.max(0,FREE_RUNS-meta.runs)}</b>/${FREE_RUNS}</div></div>
       <button class="btn ghost" data-a="ad" ${meta.ad>=AD_CAP?"disabled":""}>看广告领 1 张（今天 ${meta.ad}/${AD_CAP}）</button></div>
@@ -1548,7 +1615,7 @@ function viewEnd(){
   if(o.img===undefined)o.img=shareImage();const img=o.img;
   return `<section class="result">
     <div class="row between"><span class="kicker">读博肉鸽 · ${g.daily?esc(g.label)+" 今日种子":"随机局"} · ${esc(CLASSES[g.cls].n)} · ${esc(ADVISORS[g.adv].n)} · ${g.aidN?`外援 ×${g.aidN}`:"纯净局"}</span><span class="stamp ${o.kind==="grad"?"ok":""}">${o.stamp}</span></div>
-    <h1>${esc(o.title)}</h1>
+    <h1>${esc(o.title)}</h1>${boardLine(g)}
     <p class="muted small" style="margin:0">${o.kind==="expelled"?`博${o.year} 那年，学术委员会的第二份通报送到了学院。`:o.kind==="bald"?`博${o.year} 那年，最后一根头发离开了你。`:o.kind==="fired"?`博${o.year} 那年，导师说“你可能不太适合科研”。`:o.kind==="fail"?`博${o.year} 的年度考核没过，h-index 差了 ${target(g)-o.h}。`:o.kind==="offer"?`博${o.year} 那年，你拿着转正 offer 走出了校门。起薪比导师的工资高。`:`${o.year>YEARS?`读了 ${o.year} 年，`:""}考核全过，实验室总引用榜第 ${o.rank} 名。`}</p>
     <div class="big num"><div><b>${o.h}</b><span>h-index</span></div><div><b>${o.cites}</b><span>总引用</span></div><div><b>${o.beat}%</b><span>击败的虚拟博士</span></div></div>
     ${g.newTitles.length?`<div><div class="kicker">本局解锁称号</div><div class="titles">${g.newTitles.map(t=>`<div class="title on"><b>${esc(t.n)}</b>${esc(t.d)}</div>`).join("")}</div></div>`:""}
@@ -1575,6 +1642,9 @@ function viewEnd(){
 document.addEventListener("click",e=>{
   const b=e.target.closest("[data-a]");if(!b||b.disabled)return;
   const [a,arg]=b.dataset.a.split(":");
+  if(a==="nameok"){submitName();return}
+  if(a==="nameskip"){closeName();return}
+  if(nameDlg)return;
   if(a==="modal"){const m=modalState;modalState=null;renderModal();m.res(+arg);return}
   if(modalState)return;
   if(a==="tournext"){if(tour){tour.i++;if(tour.i>=tour.steps.length)tourEnd(false);else placeTour(true)}return}
@@ -1586,7 +1656,13 @@ document.addEventListener("click",e=>{
       if(i===0){["map1","work1","lab"].forEach(k=>delete tips.seen[k]);tips.off=false;tipsSave();const t=TIPS.find(x=>x[0]===(screen==="map"?(G.year===1&&G.layer===0?"map1":"lab"):"work1"));const steps=t[2](G).filter(st=>document.querySelector(`[data-tour="${st[0]}"]`));if(steps.length){tour={id:t[0],steps,i:0};placeTour(true)}}})}return}
   if(tour)return;
   if(a==="resume"){loadRun();return}
-  if(a==="daily"||a==="rand"){const go=()=>newGame(a==="daily");if(peekRun()){busy=true;modal({kicker:"开新局",title:"上一局还没打完",body:"开新局会覆盖上一局的存档。",choices:[{label:"继续上一局",sub:""},{label:"开新局",sub:"上一局作废"}]}).then(i=>{busy=false;if(i===0)loadRun();else go()})}else go();return}
+  if(a==="rename"){askName(!!me);return}
+  if(a==="board"){lb.from=arg||"home";screen="board";loadBoard();return}
+  if(a==="lbtab"){lb.tab=arg;loadBoard();return}
+  if(a==="lbback"){screen=lb.from==="end"&&G&&G.over?"end":"home";render();return}
+  if(a==="nameup"){askName(false,"起好名字后，这一局的成绩马上上传。").then(ok=>{if(ok&&G&&G.over)uploadRun(G)});return}
+  if(a==="reup"){if(G&&G.over)uploadRun(G);return}
+  if(a==="daily"||a==="rand"){const go=async()=>{if(!me&&!noName())await askName(false,"第一次玩，先起个名字吧。排行榜上显示这个名字，朋友们靠它认出你。");newGame(a==="daily")};if(peekRun()){busy=true;modal({kicker:"开新局",title:"上一局还没打完",body:"开新局会覆盖上一局的存档。",choices:[{label:"继续上一局",sub:""},{label:"开新局",sub:"上一局作废"}]}).then(i=>{busy=false;if(i===0)loadRun();else go()})}else go();return}
   else if(a==="home"){screen="home";G=null;render()}
   else if(a==="node")chooseNode(+arg);
   else if(a==="play")playCard(+arg);else if(a==="submit")submit(arg);else if(a==="resub")resubmit(+arg);
@@ -1607,7 +1683,7 @@ document.addEventListener("click",e=>{
     try{navigator.clipboard.writeText(t.value).then(()=>{m.textContent="已复制。"+shareReward()},()=>{t.select();m.textContent="复制被拦截，文本已选中，请手动复制"})}
     catch(err){t.select();m.textContent="文本已选中，请手动复制"}}
 });
-if(typeof window!=="undefined")window.__api={get G(){return G},get screen(){return screen},get busy(){return busy},newGame,chooseNode,playCard,submit,resubmit,clap,endTurn,canAfford,cardCost,playable,CARDS,RELICS,VENUES,TITLES,TARGETS,TWISTS,saveRun,loadRun,peekRun,clearRun,projH,convert,CLASSES,offerNeed,hIndex,target,PN,MATES,RKEY,NEEDS,expP,accProb,needOf,taxOf,artOf,ARTS,EVENTS,LOCKS,viewLib,render,get meta(){return meta},TIPS,curTip};
+if(typeof window!=="undefined")window.__api={get G(){return G},get screen(){return screen},get busy(){return busy},newGame,chooseNode,playCard,submit,resubmit,clap,endTurn,canAfford,cardCost,playable,CARDS,RELICS,VENUES,TITLES,TARGETS,TWISTS,todayLabel,viewBoard,uploadRun,saveRun,loadRun,peekRun,clearRun,projH,convert,CLASSES,offerNeed,hIndex,target,PN,MATES,RKEY,NEEDS,expP,accProb,needOf,taxOf,artOf,ARTS,EVENTS,LOCKS,viewLib,render,get meta(){return meta},TIPS,curTip};
 render();
 </script>
 </body>
