@@ -6,6 +6,8 @@
 接口
   POST /api/register  {name}                     -> {uid, name, token}
   POST /api/rename    {token, name}              -> {name}
+  POST /api/setpass   {token, pass}              -> {ok}      设置或修改口令
+  POST /api/login     {name, pass}               -> {uid, name, token, has_pass}  换浏览器时用名字加口令登录
   POST /api/score     {token, mode, day, h, cites, year, kind, title, cls, adv, aid, ver}
                                                  -> {ok, rank_daily?, rank_cites}
   GET  /api/board?type=daily&day=YYYY-MM-DD      -> 当天今日种子榜（每人取最好一局）
@@ -25,7 +27,7 @@ NAME_RE = re.compile(r"^[\w一-鿿·\-. ]{1,12}$")
 KINDS = {"grad", "fail", "fired", "bald", "expelled", "offer"}
 
 # ---------- 限速：每个 IP 每种操作一个滑动窗口 ----------
-LIMITS = {"register": (5, 3600), "rename": (10, 3600), "score": (40, 3600), "board": (120, 60)}
+LIMITS = {"login": (10, 3600), "setpass": (10, 3600), "register": (5, 3600), "rename": (10, 3600), "score": (40, 3600), "board": (120, 60)}
 _hits, _lock = {}, threading.Lock()
 
 
@@ -68,7 +70,15 @@ def init_db():
           title TEXT, cls TEXT, adv TEXT, aid INTEGER NOT NULL, ver TEXT, created INTEGER NOT NULL);
         CREATE INDEX IF NOT EXISTS i_daily ON scores(mode, day);
         CREATE INDEX IF NOT EXISTS i_uid ON scores(uid);
+        CREATE TABLE IF NOT EXISTS tokens(token_hash TEXT PRIMARY KEY, uid TEXT NOT NULL, created INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS fails(name TEXT NOT NULL COLLATE NOCASE, t INTEGER NOT NULL);
         """)
+        cols = [r[1] for r in con.execute("PRAGMA table_info(users)")]
+        if "pw_hash" not in cols:
+            con.execute("ALTER TABLE users ADD COLUMN pw_hash TEXT")
+            con.execute("ALTER TABLE users ADD COLUMN pw_salt TEXT")
+        # 老用户的凭证搬进 tokens 表，一个人可以在多个浏览器各有一个凭证
+        con.execute("INSERT OR IGNORE INTO tokens(token_hash,uid,created) SELECT token_hash,uid,created FROM users")
 
 
 def th(token):
@@ -78,7 +88,21 @@ def th(token):
 def user_by_token(con, token):
     if not isinstance(token, str) or not 20 <= len(token) <= 100:
         return None
-    return con.execute("SELECT uid, name FROM users WHERE token_hash=?", (th(token),)).fetchone()
+    return con.execute("SELECT u.uid, u.name, u.pw_hash FROM tokens t JOIN users u ON u.uid=t.uid WHERE t.token_hash=?", (th(token),)).fetchone()
+
+
+def new_token(con, uid):
+    token = secrets.token_urlsafe(32)
+    con.execute("INSERT INTO tokens(token_hash,uid,created) VALUES(?,?,?)", (th(token), uid, int(time.time())))
+    return token
+
+
+def clean_pass(v):
+    return v if isinstance(v, str) and 4 <= len(v) <= 32 else None
+
+
+def hash_pass(pw, salt):
+    return hashlib.pbkdf2_hmac("sha256", pw.encode(), bytes.fromhex(salt), 200000).hex()
 
 
 def clean_name(v):
@@ -207,13 +231,49 @@ class H(BaseHTTPRequestHandler):
             name = clean_name(b.get("name"))
             if not name:
                 return self.send(400, {"error": "名字 1 到 12 个字，只能用中文、字母、数字、下划线、点、横线和空格"})
-            uid, token = secrets.token_hex(8), secrets.token_urlsafe(32)
+            pw = b.get("pass") or None
+            if pw is not None and not clean_pass(pw):
+                return self.send(400, {"error": "口令 4 到 32 个字符"})
+            uid = secrets.token_hex(8)
+            salt = secrets.token_hex(16) if pw else None
             with _db_lock, db() as con:
                 try:
-                    con.execute("INSERT INTO users(uid,name,token_hash,created) VALUES(?,?,?,?)", (uid, name, th(token), int(time.time())))
+                    con.execute("INSERT INTO users(uid,name,token_hash,created,pw_hash,pw_salt) VALUES(?,?,?,?,?,?)",
+                                (uid, name, "-", int(time.time()), hash_pass(pw, salt) if pw else None, salt))
                 except sqlite3.IntegrityError:
-                    return self.send(409, {"error": "这个名字已经有人用了"})
-            return self.send(200, {"uid": uid, "name": name, "token": token})
+                    return self.send(409, {"error": "这个名字已经有人用了。如果是你自己在别的设备起的，点“我在别的设备起过名字”"})
+                token = new_token(con, uid)
+            return self.send(200, {"uid": uid, "name": name, "token": token, "has_pass": bool(pw)})
+        if path == "/api/setpass":
+            if limited(ip, "setpass"):
+                return self.send(429, {"error": "太频繁了，过一会儿再试"})
+            pw = clean_pass(b.get("pass"))
+            if not pw:
+                return self.send(400, {"error": "口令 4 到 32 个字符"})
+            with _db_lock, db() as con:
+                me = user_by_token(con, b.get("token"))
+                if not me:
+                    return self.send(401, {"error": "身份失效了，请重新起名"})
+                salt = secrets.token_hex(16)
+                con.execute("UPDATE users SET pw_hash=?, pw_salt=? WHERE uid=?", (hash_pass(pw, salt), salt, me["uid"]))
+            return self.send(200, {"ok": True})
+        if path == "/api/login":
+            if limited(ip, "login"):
+                return self.send(429, {"error": "登录太频繁了，一小时后再试"})
+            name, pw = clean_name(b.get("name")), clean_pass(b.get("pass"))
+            if not name or not pw:
+                return self.send(400, {"error": "名字或口令不对"})
+            now = int(time.time())
+            with _db_lock, db() as con:
+                con.execute("DELETE FROM fails WHERE t<?", (now - 3600,))
+                if con.execute("SELECT COUNT(*) FROM fails WHERE name=?", (name,)).fetchone()[0] >= 10:
+                    return self.send(429, {"error": "这个名字的口令错太多次了，一小时后再试"})
+                u = con.execute("SELECT uid, name, pw_hash, pw_salt FROM users WHERE name=?", (name,)).fetchone()
+                if not u or not u["pw_hash"] or not secrets.compare_digest(hash_pass(pw, u["pw_salt"]), u["pw_hash"]):
+                    con.execute("INSERT INTO fails(name,t) VALUES(?,?)", (name, now))
+                    return self.send(403, {"error": "名字或口令不对。如果当初没设口令，需要在原来的浏览器里先设一个"})
+                token = new_token(con, u["uid"])
+            return self.send(200, {"uid": u["uid"], "name": u["name"], "token": token, "has_pass": True})
         if path == "/api/rename":
             if limited(ip, "rename"):
                 return self.send(429, {"error": "改名太频繁了，过一会儿再试"})
@@ -228,7 +288,7 @@ class H(BaseHTTPRequestHandler):
                     con.execute("UPDATE users SET name=? WHERE uid=?", (name, me["uid"]))
                 except sqlite3.IntegrityError:
                     return self.send(409, {"error": "这个名字已经有人用了"})
-            return self.send(200, {"name": name})
+            return self.send(200, {"name": name, "has_pass": bool(me["pw_hash"])})
         if path == "/api/score":
             if limited(ip, "score"):
                 return self.send(429, {"error": "上传太频繁了，过一会儿再试"})

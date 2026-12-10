@@ -706,23 +706,39 @@ async function api(path,body){
     const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||`服务器返回 ${r.status}`);return j}
   catch(e){if(e.name==="AbortError"||/fetch|network|load failed/i.test(e.message))throw new Error("连不上排行榜服务器");throw e}
   finally{clearTimeout(tm)}}
-/* 起名弹窗：自己画在弹窗层上，带输入框 */
+/* 名字弹窗：起名（可带口令）/ 改名 / 设口令 / 换浏览器用名字加口令登录 */
 let nameDlg=null;
-function askName(rename,why){return new Promise(res=>{nameDlg={res,err:"",busy:false,rename,why:why||"",val:me&&me.name||""};renderName()})}
-function renderName(){if(!nameDlg)return;const d=nameDlg;
-  $modal.innerHTML=`<div class="overlay"><div class="dialog" role="dialog" aria-modal="true"><div class="kicker">排行榜</div><h3>${d.rename?"改个名字":"给自己起个名字"}</h3>
-    <p>${esc(d.why||"排行榜上显示这个名字，朋友们靠它认出你。")}1 到 12 个字，可以用中文、字母和数字。</p>
-    <input id="nm" class="nm-input" maxlength="12" value="${esc(d.val)}" placeholder="比如：秃头研究生" autocomplete="off">
+function askName(rename,why){return new Promise(res=>{nameDlg={res,err:"",busy:false,mode:rename?"rename":"reg",why:why||"",val:me&&me.name||"",pw:""};renderName()})}
+function askPass(){return new Promise(res=>{nameDlg={res,err:"",busy:false,mode:"pass",why:"",val:"",pw:""};renderName()})}
+function renderName(){if(!nameDlg)return;const d=nameDlg,M=d.mode;
+  const T={reg:"给自己起个名字",rename:"改个名字",login:"用名字和口令登录",pass:me&&me.pass?"修改口令":"设一个口令"}[M];
+  const P={reg:(d.why||"排行榜上显示这个名字，朋友们靠它认出你。")+"名字 1 到 12 个字。口令选填，设了以后换浏览器、换手机也能用这个名字。",
+    rename:"名字 1 到 12 个字，可以用中文、字母和数字。",
+    login:"在别的浏览器或手机上起过名字、也设过口令的话，在这里登录，成绩会记在同一个名字下。",
+    pass:"换浏览器、换手机时，用名字加这个口令登录。4 到 32 个字符。"}[M];
+  const nameBox=M!=="pass"?`<input id="nm" class="nm-input" maxlength="12" value="${esc(d.val)}" placeholder="${M==="login"?"你的名字":"比如：秃头研究生"}" autocomplete="off">`:"";
+  const passBox=M!=="rename"?`<input id="pw" class="nm-input" type="password" maxlength="32" value="${esc(d.pw)}" placeholder="${M==="reg"?"口令（选填）":"口令"}" autocomplete="off">`:"";
+  $modal.innerHTML=`<div class="overlay"><div class="dialog" role="dialog" aria-modal="true"><div class="kicker">排行榜</div><h3>${T}</h3>
+    <p>${esc(P)}</p>${nameBox}${passBox}
     <p class="small" style="color:var(--accent);min-height:1.3em;margin:0">${esc(d.err)}</p>
-    <div class="row"><button class="btn" data-a="nameok" ${d.busy?"disabled":""}>${d.busy?"提交中…":"就叫这个"}</button><button class="btn ghost" data-a="nameskip">${d.rename?"取消":"先不上榜"}</button></div></div></div>`;
-  const i=document.getElementById("nm");if(i){i.focus();i.addEventListener("keydown",e=>{if(e.key==="Enter")submitName()});i.addEventListener("input",()=>{d.val=i.value})}}
-async function submitName(){const d=nameDlg;if(!d||d.busy)return;const v=(d.val||"").trim();if(!v){d.err="名字不能为空";return renderName()}
+    <div class="row"><button class="btn" data-a="nameok" ${d.busy?"disabled":""}>${d.busy?"提交中…":M==="login"?"登录":"确定"}</button><button class="btn ghost" data-a="nameskip">${M==="reg"?"先不上榜":"取消"}</button></div>
+    ${M==="reg"?`<p class="small" style="margin:0"><a href="#" data-a="namelogin">我在别的设备起过名字</a></p>`:M==="login"&&!me?`<p class="small" style="margin:0"><a href="#" data-a="namereg">还没起过名字，起一个新的</a></p>`:""}</div></div>`;
+  const i=document.getElementById("nm"),p=document.getElementById("pw");
+  [i,p].forEach(x=>{if(!x)return;x.addEventListener("keydown",e=>{if(e.key==="Enter")submitName()});x.addEventListener("input",()=>{if(x===i)d.val=x.value;else d.pw=x.value})});
+  (i||p).focus()}
+async function submitName(){const d=nameDlg;if(!d||d.busy)return;const M=d.mode,v=(d.val||"").trim(),pw=d.pw||"";
+  if(M!=="pass"&&!v){d.err="名字不能为空";return renderName()}
+  if((M==="login"||M==="pass")&&pw.length<4||M==="reg"&&pw&&pw.length<4){d.err="口令至少 4 个字符";return renderName()}
   d.busy=true;d.err="";renderName();
-  try{if(me&&me.token){const r=await api("/api/rename",{token:me.token,name:v});me.name=r.name}
-    else{const r=await api("/api/register",{name:v});me={uid:r.uid,name:r.name,token:r.token}}
-    meSave();nameDlg=null;$modal.innerHTML="";d.res(true);render()}
-  catch(e){if(/身份失效/.test(e.message)){me=null;meSave()}d.busy=false;d.err=e.message+(/连不上/.test(e.message)&&!d.rename?"。可以先不上榜，之后在首页再起名。":"");renderName()}}
-function closeName(){const d=nameDlg;if(!d)return;nameDlg=null;$modal.innerHTML="";if(!d.rename){try{localStorage.setItem("phd-rogue-noname","1")}catch(e){}}d.res(false);render()}
+  try{
+    if(M==="rename"){const r=await api("/api/rename",{token:me.token,name:v});me.name=r.name;me.pass=r.has_pass}
+    else if(M==="pass"){await api("/api/setpass",{token:me.token,pass:pw});me.pass=true}
+    else if(M==="login"){const r=await api("/api/login",{name:v,pass:pw});me={uid:r.uid,name:r.name,token:r.token,pass:true}}
+    else{const r=await api("/api/register",pw?{name:v,pass:pw}:{name:v});me={uid:r.uid,name:r.name,token:r.token,pass:!!r.has_pass}}
+    meSave();try{localStorage.removeItem("phd-rogue-noname")}catch(e){}
+    nameDlg=null;$modal.innerHTML="";d.res(true);render()}
+  catch(e){if(/身份失效/.test(e.message)){me=null;meSave()}d.busy=false;d.err=e.message+(/连不上/.test(e.message)&&M==="reg"?"。可以先不上榜，之后在首页再起名。":"");renderName()}}
+function closeName(){const d=nameDlg;if(!d)return;nameDlg=null;$modal.innerHTML="";if(d.mode==="reg"){try{localStorage.setItem("phd-rogue-noname","1")}catch(e){}}d.res(false);render()}
 async function uploadRun(g){const o=g.over;if(!o||!me||!me.token||(typeof window!=="undefined"&&window.__bot))return;
   o.up={state:"sending"};if(screen==="end")render();
   try{const r=await api("/api/score",{token:me.token,mode:g.daily?"daily":"rand",day:g.daily?g.label:todayLabel(),h:o.h,cites:o.cites,year:o.year,kind:o.kind,title:o.title,cls:CLASSES[g.cls].n,adv:ADVISORS[g.adv].n,aid:g.aidN>0,ver:VER});
@@ -1509,7 +1525,8 @@ function viewHome(){
   </section>
   <section class="panel"><div class="row between"><div><div class="kicker">排行榜 · 和朋友比一比</div>
       <div style="margin-top:4px">${me?`你的名字：<b>${esc(me.name)}</b>`:"还没起名字，成绩不会上传"}</div></div>
-      <span class="row"><button class="btn ghost" data-a="board:home">看排行榜</button><button class="btn ghost" data-a="rename">${me?"改名":"起个名字"}</button></span></div></section>
+      <span class="row"><button class="btn ghost" data-a="board:home">看排行榜</button><button class="btn ghost" data-a="rename">${me?"改名":"起个名字"}</button>${me?`<button class="btn ghost" data-a="setpass">${me.pass?"改口令":"设口令"}</button>`:`<button class="btn ghost" data-a="login">已有名字？登录</button>`}</span></div>
+    ${me&&!me.pass?`<p class="small muted" style="margin:8px 0 0">还没设口令：换浏览器或换手机时就找不回这个名字了。设一个口令，以后在别处用名字加口令登录。</p>`:""}</section>
   <section class="panel"><div class="row between"><div><div class="kicker">咖啡券 · 测试版的广告是模拟的</div>
       <div style="margin-top:4px"><b class="num" style="font-size:22px;font-family:var(--display)">${meta.tk}</b> 张 · 今天的免费局还剩 <b class="num">${Math.max(0,FREE_RUNS-meta.runs)}</b>/${FREE_RUNS}</div></div>
       <button class="btn ghost" data-a="ad" ${meta.ad>=AD_CAP?"disabled":""}>看广告领 1 张（今天 ${meta.ad}/${AD_CAP}）</button></div>
@@ -1715,6 +1732,8 @@ document.addEventListener("click",e=>{
   const [a,arg]=b.dataset.a.split(":");
   if(a==="nameok"){submitName();return}
   if(a==="nameskip"){closeName();return}
+  if(a==="namelogin"){e.preventDefault();if(nameDlg){nameDlg.mode="login";nameDlg.err="";nameDlg.pw="";renderName()}return}
+  if(a==="namereg"){e.preventDefault();if(nameDlg){nameDlg.mode="reg";nameDlg.err="";renderName()}return}
   if(nameDlg)return;
   if(a==="modal"){const m=modalState;modalState=null;renderModal();m.res(+arg);return}
   if(modalState)return;
@@ -1727,6 +1746,8 @@ document.addEventListener("click",e=>{
   if(tour)return;
   if(a==="resume"){loadRun();return}
   if(a==="rename"){askName(!!me);return}
+  if(a==="setpass"){if(me)askPass();return}
+  if(a==="login"){askName(false).then(()=>{});if(nameDlg){nameDlg.mode="login";renderName()}return}
   if(a==="board"){lb.from=arg||"home";screen="board";loadBoard();return}
   if(a==="lbtab"){lb.tab=arg;loadBoard();return}
   if(a==="lbback"){screen=lb.from==="end"&&G&&G.over?"end":"home";render();return}
