@@ -182,6 +182,10 @@ textarea.share{width:100%;min-height:150px;font:inherit;font-size:13px;padding:8
 #tour .tour-pop h4{margin:4px 0 6px;font-family:var(--display);font-size:17px}
 #tour .tour-pop p{margin:0 0 10px;font-size:14px;line-height:1.6}
 #tour .tour-pop .row{gap:6px;flex-wrap:wrap}
+.rulebox summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}
+.rulebox summary::-webkit-details-marker{display:none}
+.rulebox summary .kicker::after{content:"  点开 ▾";color:var(--link)}
+.rulebox[open] summary .kicker::after{content:"  收起 ▴"}
 .tip b{font-family:var(--display);color:var(--link);margin-right:8px}
 </style>
 </head>
@@ -1291,7 +1295,7 @@ function viewHome(){
   return `<section class="panel hero">
     <div class="kicker">原型 v0.11 · 一局约 15 分钟</div>
     <h1>五年，五次年度考核，<br>比谁的 h-index 高。</h1>
-    <p>你是一名 CS / AI 方向的博士生。每年沿着路线图选节点：在工位打牌攒论文，去二手群淘遗物，放假养头发。年底 h-index 不达标就出局。博 2 起每年还有一条变故，专治各种套路。</p>
+    <p>你是一名 CS / AI 方向的博士生。第一次玩直接点“随机开局”，进去以后会一步步告诉你每块界面是干什么的。每年沿着路线图选节点：在工位打牌攒论文，去二手群淘遗物，放假养头发。年底 h-index 不达标就出局。博 2 起每年还有一条变故，专治各种套路。</p>
     <div class="row" style="margin-top:14px">
       <button class="btn" data-a="daily">今日种子</button>
       <button class="btn ghost" data-a="rand">随机开局</button>
@@ -1306,21 +1310,23 @@ function viewHome(){
       <button class="btn ghost" data-a="ad" ${meta.ad>=AD_CAP?"disabled":""}>看广告领 1 张（今天 ${meta.ad}/${AD_CAP}）</button></div>
     <p class="small muted" style="margin:8px 0 0">每天前 ${FREE_RUNS} 局免费，之后每局 1 张券。局内可以用券延期重考 1 次、戴假发 1 次、把奖励换一批 2 次，二手群每家店砍一刀 1 次。用过券的局会标“外援”，不算纯净局。券从看广告和每天首次分享战报来；正式版还会有星光币买券和免广告通行证。</p>
   </section>
-  <section class="panel"><div class="rules">
-    <div><b>打牌</b>每回合 3 点精力，抽 5 张，自然掉 3 点头发。额外精力每回合有上限，弃牌堆每回合只能洗回一次。</div>
-    <div><b>投稿</b>凑齐点子、实验、稿子就能投，2 回合后出结果。水会好中引用低，Oral 难中引用高。各会要的材料配比每年变一次。</div>
-    <div><b>留校察看</b>年度考核只差 1 时，每局有一次留校察看：不出局，但导师好感 -15，明年考核线 +1。</div>
+  <section class="panel"><details class="rulebox"><summary><span class="kicker">规则速查</span> <span class="small muted">不用先读完，开局后有分步引导。忘了某条规则时再回来点开。</span></summary>
+    <div class="kicker" style="margin-top:10px">基础</div><div class="rules">
     <div><b>考核</b>看 h-index：有 N 篇论文各被引至少 N 次，h 就是 N。每篇论文的引用先涨后落，光灌水到后期够不着线，光憋一篇大的也不行。</div>
+    <div><b>打牌</b>每回合 3 点精力、抽 5 张，在工位每回合掉 5 根头发，头发 30 以下每回合精力 -1。额外精力每回合有上限，弃牌堆每回合只能洗回一次。</div>
+    <div><b>投稿</b>凑齐点子、实验、稿子就能投，2 回合后出结果。水会好中引用低，Oral 难中引用高。各会要的材料配比每年变一次。</div>
     <div><b>录用</b>录用率是各种加成连乘，再按会议封顶：Workshop 95%，顶会 85%，Oral 80%。</div>
+    <div><b>留校察看</b>年度考核只差 1 时，每局有一次留校察看：不出局，但导师好感 -15，明年考核线 +1。</div>
+    </div><div class="kicker" style="margin-top:12px">进阶</div><div class="rules">
+    <div><b>关系</b>导师管录用：哪一站没投稿，组会就掉好感，被拒也掉，归零劝退。三位同门每局随机，称号决定效果；好感到 90 可以表白，成了效果翻倍。</div>
     <div><b>花色</b>一回合里同一花色打到第 3 张有“同花”，第 5 张有“大同花”；♠♦♣♥ 四种都出过再抽 1 张牌。有的牌会让下一张某花色的牌额外生效一次，或者看上一张出的是什么花色，出牌顺序有讲究。</div>
     <div><b>消耗</b>写着“消耗”的牌打出后从牌库永久移除。</div>
-    <div><b>流派</b>过牌、卖头发、花好感、砸经费、灌水、憋大招、使阴招，各有各的牌和遗物。</div>
-    <div><b>关系</b>导师管录用：哪一站没投稿，组会就掉好感，被拒也掉，归零劝退。三位同门每局随机，称号决定效果；好感到 90 可以表白，成了效果翻倍。</div>
-    <div><b>出身</b>开局先选出身，五种出身的初始牌组和开局条件不一样。除了本校直博，其余四种要解锁；今日种子里全部开放。</div>
-    <div><b>毕业</b>博 5 达标就能毕业，也可以再读一年，有的导师还会留人，最多读到博 8，考核线一年比一年高。偷偷实习满 12 次，博 3 起会收到转正 offer，接了也算通关。</div>
     <div><b>暴雷</b>阴招牌（★）一张顶好几张，但会涨暴雷值。每回合学术委员会抽查，被查到两次直接开除。</div>
     <div><b>变故</b>导师换人、领域被冲烂、经费紧张……开年公布，全年有效。</div>
-  </div></section>
+    <div><b>出身</b>开局先选出身，五种出身的初始牌组和开局条件不一样。除了本校直博，其余四种要解锁；今日种子里全部开放。</div>
+    <div><b>毕业</b>博 5 达标就能毕业，也可以再读一年，有的导师还会留人，最多读到博 8，考核线一年比一年高。偷偷实习满 12 次，博 3 起会收到转正 offer，接了也算通关。</div>
+    <div><b>流派</b>过牌、卖头发、花好感、砸经费、灌水、憋大招、使阴招，各有各的牌和遗物。</div>
+  </div></details></section>
   <section class="panel"><div class="kicker">称号墙 · 已解锁 ${n}/${TITLES.length}</div>
     <div class="titles">${TITLES.map(t=>`<div class="title ${owned[t.id]?"on":""}"><b>${esc(t.n)}</b>${owned[t.id]?esc(t.d):"？？？"}</div>`).join("")}</div>
   </section>
