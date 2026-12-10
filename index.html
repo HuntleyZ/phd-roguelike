@@ -217,6 +217,23 @@ textarea.share{width:100%;min-height:150px;font:inherit;font-size:13px;padding:8
 .toast.s-j{border-color:var(--joker)}
 .toast.big{border-width:3px;border-left-width:10px}
 .toast.big b{font-size:21px}
+.bag{display:flex;flex-direction:column;gap:8px}
+.bag-adv{display:flex;flex-direction:column;gap:2px;border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+.bag-adv b{font-family:var(--display);font-size:17px}
+.bag-adv .muted{font-size:14px}
+.bag-h{font-family:var(--display);font-weight:700;font-size:17px;margin-top:6px;border-bottom:2px solid var(--ink);padding-bottom:3px}
+.bag-h .muted{font-family:inherit;font-weight:400;font-size:13px;margin-left:6px}
+.bag-relics{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.bag-relic{border:1px solid var(--line);border-left:4px solid var(--link);border-radius:6px;padding:6px 8px;display:flex;flex-direction:column;gap:2px}
+.bag-relic b{font-size:14px}.bag-relic span{font-size:13px;color:var(--muted);line-height:1.45}
+.bag-suit{margin-top:4px}
+.bag-sh{display:flex;align-items:baseline;gap:6px;font-weight:700;font-size:15px;margin:4px 0}
+.bag-sh .sym{font-size:18px}.bag-sh .muted{font-weight:400;font-size:13px}
+.bag-suit.s-d .sym,.bag-suit.s-h .sym{color:var(--accent)}.bag-suit.s-j .sym{color:var(--joker)}
+.bag-card{display:grid;grid-template-columns:24px 1fr;column-gap:8px;padding:5px 0;border-top:1px dashed var(--line)}
+.bag-card .cost{grid-row:span 2;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--ink);display:grid;place-items:center;font-size:13px;font-weight:700}
+.bag-card .nm{font-weight:700;font-size:14px}.bag-card .nm i{font-style:normal;color:var(--link)}
+.bag-card .ds{font-size:13px;color:var(--muted);line-height:1.45}
 .coupon{margin-top:8px}
 .nm-input{font:inherit;font-size:17px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);width:100%}
 .lbtab{border-collapse:collapse;width:100%;margin-top:12px;font-size:15px}
@@ -1583,8 +1600,22 @@ function viewPlay(){
   </section>`+labView(g)+trackView(g);
 }
 function bagHtml(g){
-  const m={};g.deck.forEach(c=>{const k=cardName(c);m[k]=m[k]||{n:0,d:cardDesc(c)};m[k].n++});
-  return `<b>导师</b><br>${esc(ADVISORS[g.adv].n)}：<span class="muted">${esc(ADVISORS[g.adv].d)}</span><br><br><b>遗物（${g.relics.length} 件）</b><br>${g.relics.map(r=>`${esc(RELICS[r].n)}：<span class="muted">${esc(RELICS[r].d)}</span>`).join("<br>")||"无"}${g.intern?`<br>本科生 ×${g.intern}`:""}<br><br><b>牌库（${g.deck.length} 张）</b><br>${Object.keys(m).map(k=>`${esc(k)} ×${m[k].n}：<span class="muted">${esc(m[k].d)}</span>`).join("<br>")}<br><br><span class="muted small">花色：♠ 科研　♦ 写作　♣ 人脉　♥ 养生　★ 阴招<br>大同花（第 5 张）：♠ 点子 +1 实验 +2　♦ 稿子 +3　♣ 导师好感 +6 录用 +30%　♥ 精力 +1 头发 +10　★ 暴雷 -15<br>同花（一回合同花色第 3 张）：♠ 实验 +1　♦ 稿子 +1　♣ 导师好感 +4　♥ 头发 +6　★ 下次录用 +25%<br>杂色（♠♦♣♥ 都出过）：抽 1 张牌<br>今年各会要的材料：${esc(needText(g))}</span>`;
+  const A=ADVISORS[g.adv],groups={};
+  g.deck.forEach(c=>{const d=CARDS[c.id],k=c.id+(c.up?"+":"");(groups[d.s]=groups[d.s]||{});const G2=groups[d.s];G2[k]=G2[k]||{c,n:0};G2[k].n++});
+  const ups=g.deck.filter(c=>c.up).length,costs=[0,0,0,0];g.deck.forEach(c=>{costs[Math.min(3,CARDS[c.id].c[c.up?1:0])]++});
+  const SN={s:"科研",d:"写作",c:"人脉",h:"养生",j:"阴招"};
+  const suitBlock=k=>{const G2=groups[k];if(!G2)return "";const items=Object.values(G2).sort((a,b)=>CARDS[a.c.id].c[a.c.up?1:0]-CARDS[b.c.id].c[b.c.up?1:0]||b.n-a.n);
+    return `<div class="bag-suit s-${k}"><div class="bag-sh"><span class="sym">${SUIT[k]}</span>${SN[k]}<span class="muted">${items.reduce((s,x)=>s+x.n,0)} 张</span></div>
+      ${items.map(x=>{const d=CARDS[x.c.id];return `<div class="bag-card"><span class="cost num">${d.c[x.c.up?1:0]}</span><span class="nm">${esc(cardName(x.c))}${x.n>1?` <i>×${x.n}</i>`:""}${d.x?` <span class="chip rev">消耗</span>`:""}</span><span class="ds">${esc(cardDesc(x.c))}</span></div>`}).join("")}</div>`};
+  return `<div class="bag">
+    <div class="bag-adv"><span class="kicker">导师</span><b>${esc(A.n)}</b><span class="muted">${esc(A.d)}</span></div>
+    <div class="bag-h">遗物 <span class="muted">${g.relics.length} 件</span></div>
+    ${g.relics.length||g.intern?`<div class="bag-relics">${g.relics.map(r=>`<div class="bag-relic"><b>${esc(RELICS[r].n)}</b><span>${esc(RELICS[r].d)}</span></div>`).join("")}${g.intern?`<div class="bag-relic"><b>本科生 ×${g.intern}</b><span>每回合每人一半概率帮你做出一份实验</span></div>`:""}</div>`:`<p class="muted small" style="margin:0">还没有遗物。年底总引用第一、赶上 DDL、师兄清工位、二手群都能拿到。</p>`}
+    <div class="bag-h">牌库 <span class="muted">${g.deck.length} 张 · 已升级 ${ups} 张 · 费用 0/1/2/3：${costs.join(" / ")}</span></div>
+    ${g.work?`<p class="muted small" style="margin:0 0 4px">这一站：手牌 ${g.hand.length} · 抽牌堆 ${g.drawPile.length} · 弃牌堆 ${g.discard.length}</p>`:""}
+    ${["s","d","c","h","j"].map(suitBlock).join("")}
+    <div class="bag-h">今年投稿要的材料</div><p class="small" style="margin:0">${esc(needText(g))}</p>
+  </div>`;
 }
 function shareFacts(g,o){const f=[`发了 ${g.papers.length} 篇论文、被拒 ${g.stats.rej} 次`];
   if(g.stats.filial)f.push("被导师说了句“忠孝不能两全”");
