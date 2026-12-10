@@ -176,14 +176,20 @@ textarea.share{width:100%;min-height:150px;font:inherit;font-size:13px;padding:8
 .foot{max-width:820px;margin:0 auto;padding:0 16px 28px;font-size:12px;color:var(--muted);text-align:center}
 .tip{border:2px solid var(--link);border-radius:6px;background:color-mix(in srgb,var(--link) 8%,var(--card));padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:14px}
 .tip>div:first-child{flex:1 1 300px;min-width:0}
+#tour .tour-shield{position:fixed;inset:0;z-index:60}
+#tour .tour-spot{position:fixed;z-index:61;border-radius:8px;box-shadow:0 0 0 3px var(--link),0 0 0 9999px rgba(20,18,14,.55);pointer-events:none;transition:all .15s}
+#tour .tour-pop{position:fixed;z-index:62;background:var(--card);border:2px solid var(--link);border-radius:8px;padding:12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+#tour .tour-pop h4{margin:4px 0 6px;font-family:var(--display);font-size:17px}
+#tour .tour-pop p{margin:0 0 10px;font-size:14px;line-height:1.6}
+#tour .tour-pop .row{gap:6px;flex-wrap:wrap}
 .tip b{font-family:var(--display);color:var(--link);margin-right:8px}
 </style>
 </head>
 <body>
-<div class="band"><div class="band-in"><b>读博肉鸽</b><span>Under review as a prototype · v0.10 · CS / AI 方向</span></div></div>
+<div class="band"><div class="band-in"><b>读博肉鸽</b><span>Under review as a prototype · v0.11 · CS / AI 方向</span></div></div>
 <div class="wrap" id="app">
   <section class="panel hero">
-    <div class="kicker">原型 v0.10</div>
+    <div class="kicker">原型 v0.11</div>
     <h1>五年，五次年度考核，<br>比谁的 h-index 高。</h1>
     <p>正在加载…</p>
   </section>
@@ -585,28 +591,94 @@ function shareReward(){metaRoll();if(meta.share)return "";meta.share=1;meta.tk++
 let tips={off:false,seen:{}};try{const z=JSON.parse(localStorage.getItem("phd-rogue-tips")||"null");if(z)tips={off:!!z.off,seen:z.seen||{}}}catch(e){}
 function tipsSave(){try{localStorage.setItem("phd-rogue-tips",JSON.stringify(tips))}catch(e){}}
 const inHand=(g,f)=>screen==="work"&&g.hand.some(c=>f(CARDS[c.id]));
+/* 新手引导：在对的时刻高亮界面上的某一块，旁边弹出说明。每段只出现一次 */
 const TIPS=[
-  ["clap",g=>screen==="work"&&g.claps.some(c=>!c.done),()=>"同门中稿了。手牌上方有“鼓掌”按钮，回合结束前不点，导师和对方的好感都会掉。给顶会和 Oral 鼓掌，导师好感还会涨一点。"],
-  ["hair",g=>g.hair<=45,()=>"头发不多了：30 以下每回合精力 -1，掉光就退学。打“摸鱼”、走“放假”节点，或者在二手群买生发水。"],
-  ["fav",g=>g.fav<=30,()=>"导师好感偏低，归零会被劝退。每一站都投点东西就不会被扣组会的好感；也可以用“请喝奶茶”指向导师，或者放假时陪导师吃饭。"],
-  ["boom",g=>g.boom>0,()=>"你打了阴招牌，暴雷值涨了。每回合有概率被学术委员会抽中，被抽中两次就开除。暴雷值每回合自己降 2 点。"],
-  ["map1",g=>screen==="map"&&g.year===1&&g.layer===0,g=>`这是博 1 的路线图，一年 6 站。只有“工位”和“赶 DDL”能打牌出论文。年底 h-index 要到 ${target(g)}：也就是要有 ${target(g)} 篇论文，每篇至少被引 ${target(g)} 次。先点一个“工位”。`],
-  ["work1",g=>screen==="work"&&g.tick===0,()=>"每回合 3 点精力，牌左上角的数字是费用。读文献出点子，跑实验出实验，写论文出稿子。不想打了就点“结束回合”。"],
-  ["submit",g=>screen==="work"&&["ws","main","oral"].some(v=>canAfford(g,v)),()=>"材料够了，手牌下面的投稿按钮亮了。投出去 2 回合后出结果，中了才开始涨引用。Workshop 好中但引用少，后期可能够不着考核线。"],
-  ["tax",g=>screen==="work"&&g.work&&!g.work.subs&&g.work.t===g.work.turns,g=>`这一站你还没投过稿。收工时要开组会，没东西可讲，导师好感 -${taxOf(g)}。投一篇、改投一篇或者有论文中了都能免掉。`],
-  ["suit",g=>screen==="work"&&g.turnPlays>=2,()=>"牌角上是花色。一回合里同一花色打到第 3 张有“同花”奖励：♠ 点子 +1，♦ 稿子 +1，♣ 导师好感 +4，♥ 头发 +6；打到第 5 张还有“大同花”；四种花色都出过再抽 1 张牌。"],
-  ["review",g=>g.review.length>0&&!g.papers.length,()=>"论文在审。等结果的时候接着攒下一篇，博 1 的考核就看前两篇发得够不够早。"],
-  ["paper",g=>g.papers.length>0,()=>"第一篇中了。每篇论文的引用先涨后落。考核看 h-index，所以要的是“很多篇都有人引”，光靠一篇爆款不行。右边是实验室引用榜，年底总引用第一多拿一件遗物。"],
-  ["drawer",g=>g.drawer.length>0,()=>"被拒的稿子留在“我的论文”里，导师好感 -2。打牌时花 1 份稿子就能改投，每被拒一次录用率 ×1.2。"],
-  ["tg",g=>inHand(g,d=>d.tg),()=>"写着“指向一人”的牌要选对象。导师管录用率；三位同门每局不一样，效果写在右边“实验室关系”里。谁的好感到 90，会有后续。"],
-  ["dirty",g=>g.boom===0&&inHand(g,d=>d.s==="j"),()=>"★ 是阴招牌，一张顶好几张，但会涨暴雷值。偶尔用一张问题不大，连着用会被学术委员会查到。"],
-  ["burn",g=>inHand(g,d=>d.x),()=>"写着“消耗”的牌只能用一次，打出后会从牌库里永久消失。"],
-  ["map2",g=>screen==="map"&&g.year===1&&g.layer>=1&&g.layer<6,()=>"除了工位，还有奇遇（随机事件）、二手群（花经费买牌和遗物）、放假（回头发或升级牌）、师兄清工位（白拿遗物）。"],
-  ["boss",g=>screen==="map"&&g.layer===6,g=>`到年底了。点“年度考核”，h-index 达到 ${target(g)} 才能进下一年。只差 1 时可以用咖啡券申请延期。`],
-  ["twist",g=>!!g.twist,()=>"博 2 起每年有一条变故，写在顶部的框里，全年有效。各会要的材料配比也会每年变一次，看投稿按钮上的数字。"]
+  ["map1",g=>screen==="map"&&g.year===1&&g.layer===0,g=>[
+    ["goal","目标：年底的 h-index",`读博五年，每年年底考核一次。今年要 h-index 达到 ${target(g)}：意思是有 ${target(g)} 篇论文各被引至少 ${target(g)} 次。没达标就出局。`],
+    ["hair","头发",`在工位打牌每回合掉 5 根。30 以下每回合精力 -1，掉光直接退学。“摸鱼”“放假”能长回来。`],
+    ["fav","导师好感",`影响录用率。在工位一整站不投稿，组会上没东西讲会扣好感；被拒也扣。归零被劝退。`],
+    ["mats","材料和经费",`点子、实验、稿子是写论文的三种材料，凑齐就能投稿。经费在二手群里买牌和遗物。`],
+    ["track","路线图",`一年 7 站，每站从几个节点里挑一个，第 7 站是年度考核。只有“工位”和“赶 DDL”能打牌出论文。`],
+    ["here","先去工位",`点这一列里的“工位”，开始第一次打牌。`]]],
+  ["work1",g=>screen==="work"&&g.tick===0&&g.year===1,g=>[
+    ["energy","精力",`每回合 ${g.energy} 点。牌左上角的数字是费用，打一张扣对应的精力。回合结束时没用完的精力作废。`],
+    ["hand","手牌",`点一下就打出。读文献出点子，跑实验出实验，写论文出稿子。牌角的 ♠♦♣♥★ 是花色，后面会讲。`],
+    ["venues","投稿",`三个会各要一组材料。Workshop 好中但引用低，Oral 难中但引用高。材料够了按钮会亮，投出去 2 回合后出结果。`],
+    ["end","结束回合",`打不动了就点这里。一个工位打 2 回合。没打完的手牌会弃掉，下回合重新抽 5 张。`],
+    ["papers","我的论文",`投出去的稿子先在这里“在审”，中了以后每回合涨引用。考核看的就是这里的 h-index。`]]],
+  ["submit",g=>screen==="work"&&["ws","main","oral"].some(v=>canAfford(g,v)),g=>[
+    ["venues","可以投稿了",`亮起来的会，材料已经够了。前期先投 Workshop 保底，等材料多了再冲顶会。投稿会把材料用掉。`]]],
+  ["tax",g=>screen==="work"&&g.work&&!g.work.subs&&g.work.t===g.work.turns,g=>[
+    ["mats","组会要讲东西",`这一站你还没投过稿。收工时开组会没东西可讲，导师好感 -${taxOf(g)}。投一篇、改投一篇或者有论文中了都能免掉。`]]],
+  ["review",g=>g.review.length>0&&!g.papers.length,g=>[
+    ["papers","在审",`这里能看到录用率和出结果的时间。等结果的时候接着攒下一篇。`]]],
+  ["paper",g=>g.papers.length>0,g=>[
+    ["papers","第一篇中了",`每篇论文的引用先涨后落，右边是现在每回合涨多少。考核要的是“很多篇都有人引”，光靠一篇爆款不够。`],
+    ["goal","考核栏",`这里会估算“照现在的涨速，年底大概多少 h”，还有几篇论文已经够线。差得多就多投几篇。`],
+    ["board","实验室引用榜",`同门也在发论文。年底总引用第一，额外拿一件遗物。`]]],
+  ["lab",g=>screen==="map"&&g.year===1&&g.layer>=1&&g.layer<6,g=>[
+    ["here","其他节点",`奇遇：随机事件，外加一份顺手的收获。二手群：花经费买牌、遗物、删牌。放假：回头发或升级牌。师兄清工位：白拿遗物。赶 DDL：多打一回合，但要投出顶会才有奖励。`],
+    ["rels","实验室关系",`导师管录用率。三位同门每局随机，称号决定效果，写在名字右边。有的牌可以指向他们涨好感，好感到 90 会有后续。`],
+    ["bag","牌库与遗物",`随时可以看牌库里有什么、手上有哪些遗物。`]]],
+  ["clap",g=>screen==="work"&&g.claps.some(c=>!c.done),g=>[
+    ["clap","同门中稿了",`回合结束前点“鼓掌”。不鼓掌，导师和对方的好感都会掉；给顶会和 Oral 鼓掌，导师好感还会涨一点。`]]],
+  ["suit",g=>screen==="work"&&g.turnPlays>=2,g=>[
+    ["hand","花色",`一回合里同一花色打到第 3 张有“同花”奖励，打到第 5 张有“大同花”；♠♦♣♥ 都出过再抽 1 张。有的牌会让下一张某花色的牌额外生效一次，出牌顺序有讲究。`]]],
+  ["drawer",g=>g.drawer.length>0,g=>[
+    ["papers","被拒了",`被拒的稿子留在这里，导师好感 -2。打牌时花 1 份稿子就能改投，每被拒一次录用率 ×1.2。`]]],
+  ["tg",g=>inHand(g,d=>d.tg),g=>[
+    ["hand","指向一人的牌",`写着“指向一人”的牌打出时要选对象：导师还是某位同门。各自的效果写在“实验室关系”里。`]]],
+  ["dirty",g=>g.boom===0&&inHand(g,d=>d.s==="j"),g=>[
+    ["hand","★ 阴招牌",`一张顶好几张，但会涨暴雷值。暴雷值越高，每回合越容易被学术委员会抽中；被抽中两次直接开除。暴雷值每回合只降 2 点。`]]],
+  ["boom",g=>g.boom>0,g=>[
+    ["boom","暴雷值",`这里显示每回合被抽查的概率。偶尔用一张问题不大，连着用很快就会出事。`]]],
+  ["burn",g=>inHand(g,d=>d.x),g=>[
+    ["hand","消耗牌",`写着“消耗”的牌只能用一次，打出后从牌库里永久消失。`]]],
+  ["convert",g=>screen==="work"&&g.exp>=6&&g.idea===0,g=>[
+    ["convert","实验太多，点子不够",`可以把 3 份实验复盘成 1 个点子。`]]],
+  ["hair",g=>g.hair<=45,g=>[
+    ["hair","头发告急",`30 以下每回合精力 -1，掉光退学。打“摸鱼”“去健身”，走“放假”，或者在二手群买生发水。`]]],
+  ["fav",g=>g.fav<=30,g=>[
+    ["fav","导师好感偏低",`归零会被劝退。每一站都投点东西，给同门的顶会鼓掌，或者用“请喝奶茶”指向导师。`]]],
+  ["boss",g=>screen==="map"&&g.layer===6,g=>[
+    ["goal","年底了",`点“年度考核”。h-index 达到 ${target(g)} 进下一年；只差 1 时每局有一次留校察看。`]]],
+  ["twist",g=>!!g.twist,g=>[
+    ["twist","年度变故",`博 2 起每年有一条变故，全年有效。各会要的材料配比也会每年变一次，看投稿按钮上的数字。`]]]
 ];
-function curTip(g){if(tips.off||!g||g.over||!g.adv)return null;for(const t of TIPS){let ok=false;try{ok=!tips.seen[t[0]]&&t[1](g)}catch(e){}if(ok)return t}return null}
-function tipView(g){const t=curTip(g);return t?`<section class="tip" role="status"><div><b>新手提示</b>${esc(t[2](g))}</div><div class="row"><button class="btn sm" data-a="tip:${t[0]}">知道了</button><button class="btn ghost sm" data-a="tipoff">不再提示</button></div></section>`:""}
+function curTip(g){if(tips.off||!g||g.over||!g.adv||!g.deck.length)return null;for(const t of TIPS){let ok=false;try{ok=!tips.seen[t[0]]&&t[1](g)}catch(e){}if(ok)return t}return null}
+function tipView(g){return ""}
+/* 引导浮窗：高亮目标、弹出说明；挂在 body 上，不受 render 重绘影响 */
+let tour=null;
+const $tour=(()=>{if(typeof document==="undefined")return null;let d=document.getElementById("tour");if(!d){d=document.createElement("div");d.id="tour";document.body.appendChild(d)}return d})();
+function tourCheck(){
+  if((typeof window!=="undefined"&&window.__bot)||!$tour)return;
+  if(tour||modalState||busy||!G||G.over||(screen!=="map"&&screen!=="work"))return;
+  const t=curTip(G);if(!t)return;
+  const steps=t[2](G).filter(st=>document.querySelector(`[data-tour="${st[0]}"]`));
+  if(!steps.length){tips.seen[t[0]]=1;tipsSave();return}
+  tour={id:t[0],steps,i:0};placeTour(true);
+}
+function tourEnd(all){if(!tour)return;tips.seen[tour.id]=1;if(all)tips.off=true;tipsSave();tour=null;$tour.innerHTML="";setTimeout(tourCheck,0)}
+function placeTour(scroll){
+  if(!tour){$tour.innerHTML="";return}
+  if(modalState){$tour.innerHTML="";return}
+  const st=tour.steps[tour.i],el=document.querySelector(`[data-tour="${st[0]}"]`);
+  if(!el){tour.i++;if(tour.i>=tour.steps.length)return tourEnd(false);return placeTour(scroll)}
+  const tall=el.getBoundingClientRect().height>innerHeight*.45;
+  if(scroll){el.scrollIntoView({block:tall?"start":"center"});if(tall)scrollBy(0,-12)}
+  const r=el.getBoundingClientRect(),vw=innerWidth,vh=innerHeight,pad=6,W=Math.min(340,vw-24);
+  const last=tour.i===tour.steps.length-1,n=tour.steps.length;
+  /* 目标太高时浮窗固定在屏幕底部，否则放在目标下方，放不下就放上方 */
+  const below=!tall&&r.bottom+pad+200<vh,above=!tall&&!below&&r.top-pad-200>0,top=below?r.bottom+pad+10:null,bottom=below?null:above?vh-r.top+pad+10:12;
+  const left=clamp(r.left+r.width/2-W/2,12,vw-W-12);
+  $tour.innerHTML=`<div class="tour-shield"></div><div class="tour-spot" style="left:${r.left-pad}px;top:${r.top-pad}px;width:${r.width+pad*2}px;height:${r.height+pad*2}px"></div>
+    <div class="tour-pop" role="dialog" aria-live="polite" style="left:${left}px;width:${W}px;${top!==null?`top:${top}px`:`bottom:${bottom}px`}">
+      <div class="kicker">新手引导${n>1?` · ${tour.i+1}/${n}`:""}</div><h4>${esc(st[1])}</h4><p>${esc(st[2])}</p>
+      <div class="row between"><span class="row"><button class="btn ghost sm" data-a="tourskip">${n>1&&!last?"跳过这段":"关闭"}</button><button class="btn ghost sm" data-a="touroff">不再显示引导</button></span><button class="btn sm" data-a="tournext">${last?"知道了":"下一步"}</button></div>
+    </div>`;
+}
+if(typeof window!=="undefined"){addEventListener("resize",()=>placeTour(false));addEventListener("scroll",()=>{if(tour)placeTour(false)},{passive:true})}
+
 const total=ps=>ps.reduce((s,p)=>s+p.cites,0);
 const cnt=(g,v)=>g.papers.filter(p=>p.v===v).length;
 const topRival=g=>[...g.rivals].sort((a,b)=>total(b.papers)-total(a.papers))[0];
@@ -1201,9 +1273,11 @@ function render(){
   const sc=document.querySelector(".plist"),top=sc?sc.scrollTop:0;
   $app.innerHTML=screen==="home"?viewHome():screen==="lib"?viewLib():screen==="end"?viewEnd():viewPlay();
   const s2=document.querySelector(".plist");if(s2)s2.scrollTop=top;
+  if(tour)placeTour(false);else setTimeout(tourCheck,0);
 }
 function renderModal(){
-  if(!modalState){$modal.innerHTML="";return}
+  if(!modalState){$modal.innerHTML="";setTimeout(()=>{if(tour)placeTour(false);else tourCheck()},0);return}
+  if(tour)$tour.innerHTML="";
   const o=modalState.opts;
   $modal.innerHTML=`<div class="overlay"><div class="dialog" role="dialog" aria-modal="true">
     <div class="kicker">${esc(o.kicker||"")}</div><h3>${esc(o.title)}</h3>${o.body?`<p>${o.body}</p>`:""}
@@ -1215,14 +1289,14 @@ function viewHome(){
   metaRoll();
   const n=TITLES.filter(t=>owned[t.id]).length;
   return `<section class="panel hero">
-    <div class="kicker">原型 v0.10 · 一局约 15 分钟</div>
+    <div class="kicker">原型 v0.11 · 一局约 15 分钟</div>
     <h1>五年，五次年度考核，<br>比谁的 h-index 高。</h1>
     <p>你是一名 CS / AI 方向的博士生。每年沿着路线图选节点：在工位打牌攒论文，去二手群淘遗物，放假养头发。年底 h-index 不达标就出局。博 2 起每年还有一条变故，专治各种套路。</p>
     <div class="row" style="margin-top:14px">
       <button class="btn" data-a="daily">今日种子</button>
       <button class="btn ghost" data-a="rand">随机开局</button>
       <button class="btn ghost" data-a="lib">图鉴</button>
-      ${tips.off||Object.keys(tips.seen).length?`<button class="btn ghost" data-a="tipreset">重看新手提示</button>`:""}
+      ${tips.off||Object.keys(tips.seen).length?`<button class="btn ghost" data-a="tipreset">重看新手引导</button>`:""}
       ${best?`<span class="small muted num">个人最佳：h-index ${best.h} · ${best.cites} 引用（${esc(best.title)}）</span>`:""}
     </div>
     <p class="small muted">今日种子：当天所有人面对同一组导师、同门、路线图和变故；走到同一站，遇到的事件、商品、遗物和同门发文也一样。比 h-index，打平再比总引用。</p>
@@ -1268,23 +1342,23 @@ function statusView(g){
   const adv=ADVISORS[g.adv],c=Math.round(total(g.papers)),t=target(g),h=hIndex(g.papers),k=g.papers.filter(p=>p.cites>=t).length,w=g.work,T=g.twist?TWISTS[g.twist]:null,fee=w?fibFee(g):0;
   return `<section class="panel status">
     <div class="row between"><h2>博${g.year}${w?` · ${NODES[w.type].n} 第 ${w.t}/${w.turns} 回合`:" · 选下一个节点"}</h2>
-      <span class="row"><span class="small muted" title="${esc(adv.d)}">${esc(CLASSES[g.cls].n)} · ${esc(adv.n)}</span><button class="btn ghost sm" data-a="bag">牌库与遗物</button><button class="btn ghost sm" data-a="quit">放弃</button></span></div>
-    ${T?`<div class="twist ${T.good?"good":""}"><b>本年变故 · ${esc(T.n)}</b>${esc(T.d)}</div>`:""}
-    <div class="goal ${h>=t?"done":""}"><div class="row between small"><span>本年考核：h-index <b class="num">${h}</b> / ${t}${g.rookie&&g.year<=2?"（新生保护，目标 -1）":""}</span><span class="muted num">${h>=t?"已达标":`预计年底 h ${projH(g)} · 够线论文 ${k}/${t}`} · 总引用 ${c} <span class="up">+${rateSum(g,g.papers,true).toFixed(1)}</span></span></div><div class="bar"><i style="width:${clamp((h>=t?1:k/t)*100,0,100)}%"></i></div></div>
+      <span class="row"><span class="small muted" title="${esc(adv.d)}">${esc(CLASSES[g.cls].n)} · ${esc(adv.n)}</span><button class="btn ghost sm" data-a="tourhelp" title="新手引导">？</button><button class="btn ghost sm" data-a="bag" data-tour="bag">牌库与遗物</button><button class="btn ghost sm" data-a="quit">放弃</button></span></div>
+    ${T?`<div class="twist ${T.good?"good":""}" data-tour="twist"><b>本年变故 · ${esc(T.n)}</b>${esc(T.d)}</div>`:""}
+    <div class="goal ${h>=t?"done":""}" data-tour="goal"><div class="row between small"><span>本年考核：h-index <b class="num">${h}</b> / ${t}${g.rookie&&g.year<=2?"（新生保护，目标 -1）":""}</span><span class="muted num">${h>=t?"已达标":`预计年底 h ${projH(g)} · 够线论文 ${k}/${t}`} · 总引用 ${c} <span class="up">+${rateSum(g,g.papers,true).toFixed(1)}</span></span></div><div class="bar"><i style="width:${clamp((h>=t?1:k/t)*100,0,100)}%"></i></div></div>
     <div class="meters">
-      <div class="meter ${g.hair<=30?"low":""}"><span class="num">头发 ${Math.max(0,Math.round(g.hair))}${g.hairCap<100?` / 上限 ${g.hairCap}`:""}</span><div class="bar"><i style="width:${clamp(g.hair,0,100)}%"></i></div></div>
-      <div class="meter fav ${g.fav<=20?"low":""}"><span class="num">导师好感 ${Math.max(0,Math.round(g.fav))}</span><div class="bar"><i style="width:${clamp(g.fav,0,100)}%"></i></div></div>
+      <div class="meter ${g.hair<=30?"low":""}" data-tour="hair"><span class="num">头发 ${Math.max(0,Math.round(g.hair))}${g.hairCap<100?` / 上限 ${g.hairCap}`:""}</span><div class="bar"><i style="width:${clamp(g.hair,0,100)}%"></i></div></div>
+      <div class="meter fav ${g.fav<=20?"low":""}" data-tour="fav"><span class="num">导师好感 ${Math.max(0,Math.round(g.fav))}</span><div class="bar"><i style="width:${clamp(g.fav,0,100)}%"></i></div></div>
     </div>
-    ${g.boom>0||g.strikes?`<div class="meter boom"><span class="num">暴雷值 ${Math.round(g.boom)} · 每回合 ${pct(boomP(g))} 概率被学术委员会抽中${g.strikes?" · 已被通报 1 次，再犯开除":""}</span><div class="bar"><i style="width:${clamp(g.boom,0,100)}%"></i></div></div>`:""}
-    <div class="tokens num">
-      ${w?`<span class="tok en">精力<b>${g.energy}</b></span><span class="tok buff">额外精力 ${g.extraE}/${g.extraCap}</span>`:""}<span class="tok">点子<b>${g.idea}</b></span><span class="tok">实验<b>${g.exp}</b></span><span class="tok">稿子<b>${g.wri}</b></span><span class="tok">经费<b>${g.money}</b></span>${g.melon?`<span class="tok">瓜<b>${g.melon}</b></span>`:""}
+    ${g.boom>0||g.strikes?`<div class="meter boom" data-tour="boom"><span class="num">暴雷值 ${Math.round(g.boom)} · 每回合 ${pct(boomP(g))} 概率被学术委员会抽中${g.strikes?" · 已被通报 1 次，再犯开除":""}</span><div class="bar"><i style="width:${clamp(g.boom,0,100)}%"></i></div></div>`:""}
+    <div class="tokens num" data-tour="mats">
+      ${w?`<span class="tok en" data-tour="energy">精力<b>${g.energy}</b></span><span class="tok buff">额外精力 ${g.extraE}/${g.extraCap}</span>`:""}<span class="tok">点子<b>${g.idea}</b></span><span class="tok">实验<b>${g.exp}</b></span><span class="tok">稿子<b>${g.wri}</b></span><span class="tok">经费<b>${g.money}</b></span>${g.melon?`<span class="tok">瓜<b>${g.melon}</b></span>`:""}
       ${w&&g.turnPlays?`<span class="tok buff">本回合花色 ${Object.keys(g.suits).map(x=>SUIT[x]+g.suits[x]).join(" ")}</span>`:""}${w&&w.type==="D"?`<span class="tok buff">${w.big?"DDL 赶上了":"DDL：还没投出顶会或 Oral"}</span>`:""}${w&&!w.subs?`<span class="tok buff">本站还没投稿，收工时导师好感 -${taxOf(g)}</span>`:""}${g.stats.moon&&!g.offerDone?`<span class="tok buff">实习 ${g.stats.moon}/${offerNeed(g)}</span>`:""}${fee?`<span class="tok buff">下一张牌扣 ${fee} 经费</span>`:""}${g.buffAcc?`<span class="tok buff">下次录用 +${pct(g.buffAcc)}</span>`:""}${g.hot?`<span class="tok buff">热点 ×1.5</span>`:""}${g.nextBonus>0?`<span class="tok buff">憋大招 +${pct(g.nextBonus)}</span>`:""}${g.arxiv>0?`<span class="tok buff">arXiv 保护 ${g.arxiv}</span>`:""}${g.flow>0?`<span class="tok buff">心流 还能抽 ${g.flow}</span>`:""}${g.intern?`<span class="tok buff">本科生 ×${g.intern}</span>`:""}${g.next.exp||g.next.wri||g.next.draw?`<span class="tok buff">下回合：${[g.next.exp?`实验 +${g.next.exp}`:"",g.next.wri?`稿子 +${g.next.wri}`:"",g.next.draw?`多抽 ${g.next.draw}`:""].filter(Boolean).join("，")}</span>`:""}
     </div>
   </section>`;
 }
 function trackView(g){
-  return `<section class="panel"><div class="kicker">博${g.year} 路线图 · 第 ${Math.min(g.layer+1,7)}/7 站</div>
-    <div class="track" style="margin-top:8px">${g.map.map((opts,i)=>`<div class="layer"><span>${i===6?"年底":"第 "+(i+1)+" 站"}</span>${opts.map((t,j)=>{
+  return `<section class="panel" data-tour="track"><div class="kicker">博${g.year} 路线图 · 第 ${Math.min(g.layer+1,7)}/7 站</div>
+    <div class="track" style="margin-top:8px">${g.map.map((opts,i)=>`<div class="layer" ${i===g.layer&&screen==="map"?`data-tour="here"`:""}><span>${i===6?"年底":"第 "+(i+1)+" 站"}</span>${opts.map((t,j)=>{
       const N=NODES[t],inner=`<b>${N.n}</b>${t==="B"?`h-index ≥ ${target(g)}`:N.d}`;
       if(i<g.layer)return `<div class="node ${g.path[i]===j?"took":"skip"} ${t==="B"?"boss":""}">${inner}</div>`;
       if(i===g.layer&&screen==="map")return `<button class="node ${t==="B"?"boss":""}" data-a="node:${j}" ${busy?"disabled":""}>${inner}</button>`;
@@ -1301,12 +1375,12 @@ function labView(g){
     ...g.drawer.map((p,i)=>`<div class="paper"><span class="t"><span class="chip rev">被拒 ${p.rej} 次</span>${esc(p.title)}</span><span class="c"><button class="btn ghost sm" data-a="resub:${i}" ${g.wri<1||busy||screen!=="work"?"disabled":""}>改投（稿子 1）${pct(accProb(g,p.v,p.bonus))}</button></span></div>`),
     ...(ui.fold?papers.slice(0,3):papers).map(p=>paperRow(g,p))];
   return `<section class="cols">
-    <div class="panel"><div class="row between"><div class="kicker">我的论文 ${papers.length} 篇 · h-index <b class="num">${hIndex(g.papers)}</b> · 按当前涨速排序</div>${papers.length>3?`<button class="btn ghost sm" data-a="fold">${ui.fold?`展开全部`:"只看前 3"}</button>`:""}</div>
+    <div class="panel" data-tour="papers"><div class="row between"><div class="kicker">我的论文 ${papers.length} 篇 · h-index <b class="num">${hIndex(g.papers)}</b> · 按当前涨速排序</div>${papers.length>3?`<button class="btn ghost sm" data-a="fold">${ui.fold?`展开全部`:"只看前 3"}</button>`:""}</div>
       ${rows.length?`<div class="plist">${rows.join("")}</div>`:`<p class="muted small">还没有论文。在打牌节点凑齐点子、实验和稿子就能投稿。</p>`}
     </div>
     <div class="panel"><div class="kicker">实验室总引用榜 · 年底第一拿遗物</div>
-      <div class="lb" style="margin-top:8px">${board.map(b=>`<div class="lb-row ${b.me?"me":""}"><div class="top"><span>${esc(b.name)} <span class="muted">${b.n} 篇 · h ${b.h}</span></span><span class="num">${b.c} <span class="up">+${b.up.toFixed(1)}/回合</span></span></div><div class="bar"><i style="width:${b.c/mx*100}%"></i></div></div>`).join("")}</div>
-      <div class="kicker" style="margin-top:12px">实验室关系 · 每年开学同门好感 -8</div><div class="rels num">${["adv",...RKEY].map(k=>`<div><b>${esc(PN(g,k))}${g.lover===k?" ♥":""}</b><b>${Math.round(relOf(g,k))}</b><span>${esc(relEffect(g,k))}</span></div>`).join("")}</div>
+      <div class="lb" style="margin-top:8px" data-tour="board">${board.map(b=>`<div class="lb-row ${b.me?"me":""}"><div class="top"><span>${esc(b.name)} <span class="muted">${b.n} 篇 · h ${b.h}</span></span><span class="num">${b.c} <span class="up">+${b.up.toFixed(1)}/回合</span></span></div><div class="bar"><i style="width:${b.c/mx*100}%"></i></div></div>`).join("")}</div>
+      <div class="kicker" style="margin-top:12px">实验室关系 · 每年开学同门好感 -8</div><div class="rels num" data-tour="rels">${["adv",...RKEY].map(k=>`<div><b>${esc(PN(g,k))}${g.lover===k?" ♥":""}</b><b>${Math.round(relOf(g,k))}</b><span>${esc(relEffect(g,k))}</span></div>`).join("")}</div>
       ${g.log.length?`<div class="kicker" style="margin-top:12px">动态 · 可往回翻</div><div class="logbox"><div class="feed">${g.log.map(m=>`<div>${esc(m)}</div>`).join("")}</div></div>`:""}
     </div>
   </section>`;
@@ -1322,14 +1396,14 @@ function viewPlay(){
   const pend=g.claps.map((c,i)=>({c,i})).filter(x=>!x.c.done);
   return tipView(g)+statusView(g)+`
   <section class="panel"><div class="row between"><div class="kicker">手牌 ${g.hand.length} · 牌堆 ${g.drawPile.length} · 弃牌 ${g.discard.length} · 本回合已出 ${g.turnPlays} 张${g.reshuffles?" · 弃牌堆已洗回":""}</div>
-      <button class="btn" data-a="end" ${busy?"disabled":""}>结束回合${pend.length?`（${pend.length} 人没鼓掌）`:""}</button></div>
-    ${pend.length?`<div class="clapbar">${pend.length>1?`<span><button data-a="clapall">全部鼓掌</button></span>`:""}${pend.map(x=>`<span>${esc(x.c.text)}<button data-a="clap:${x.i}">鼓掌</button></span>`).join("")}</div>`:""}
-    <div class="hand" style="margin-top:10px">${g.hand.map((c,i)=>cardView(g,c,i)).join("")||`<span class="muted small">手牌打完了。</span>`}</div>
+      <button class="btn" data-a="end" data-tour="end" ${busy?"disabled":""}>结束回合${pend.length?`（${pend.length} 人没鼓掌）`:""}</button></div>
+    ${pend.length?`<div class="clapbar" data-tour="clap">${pend.length>1?`<span><button data-a="clapall">全部鼓掌</button></span>`:""}${pend.map(x=>`<span>${esc(x.c.text)}<button data-a="clap:${x.i}">鼓掌</button></span>`).join("")}</div>`:""}
+    <div class="hand" style="margin-top:10px" data-tour="hand">${g.hand.map((c,i)=>cardView(g,c,i)).join("")||`<span class="muted small">手牌打完了。</span>`}</div>
   </section>
   <section class="panel"><div class="kicker">投稿 · 2 回合后出结果</div>
-    <div class="venues" style="margin-top:8px">${["ws","main","oral"].map(v=>{const V=VENUES[v],n=needOf(g,v);return `<button class="venue" data-a="submit:${v}" ${canAfford(g,v)&&!busy?"":"disabled"}>
+    <div class="venues" style="margin-top:8px" data-tour="venues">${["ws","main","oral"].map(v=>{const V=VENUES[v],n=needOf(g,v);return `<button class="venue" data-a="submit:${v}" ${canAfford(g,v)&&!busy?"":"disabled"}>
       <b>${V.name}</b><span>点子 ${n.i} · 实验 ${n.e} · 稿子 ${n.w}</span><span class="num">录用率 ${pct(accProb(g,v,0))} · 引用高峰约 +${(V.peak*peakMult(g,v)).toFixed(1)}/回合</span></button>`}).join("")}</div>
-    <div style="margin-top:8px"><button class="btn ghost sm" data-a="convert" ${g.exp>=3&&!busy?"":"disabled"}>复盘：实验 3 → 点子 1</button> <span class="muted small">实验攒多了可以折成点子</span></div>
+    <div style="margin-top:8px"><button class="btn ghost sm" data-a="convert" data-tour="convert" ${g.exp>=3&&!busy?"":"disabled"}>复盘：实验 3 → 点子 1</button> <span class="muted small">实验攒多了可以折成点子</span></div>
   </section>`+labView(g)+trackView(g);
 }
 function bagHtml(g){
@@ -1420,6 +1494,11 @@ document.addEventListener("click",e=>{
   const [a,arg]=b.dataset.a.split(":");
   if(a==="modal"){const m=modalState;modalState=null;renderModal();m.res(+arg);return}
   if(modalState)return;
+  if(a==="tournext"){if(tour){tour.i++;if(tour.i>=tour.steps.length)tourEnd(false);else placeTour(true)}return}
+  if(a==="tourskip"){tourEnd(false);return}
+  if(a==="touroff"){tourEnd(true);return}
+  if(a==="tourhelp"){if(G&&!busy){["map1","work1","lab"].forEach(k=>delete tips.seen[k]);tips.off=false;tipsSave();tour=null;const t=TIPS.find(x=>x[0]===(screen==="map"?(G.year===1&&G.layer===0?"map1":"lab"):"work1"));const steps=t[2](G).filter(st=>document.querySelector(`[data-tour="${st[0]}"]`));if(steps.length){tour={id:t[0],steps,i:0};placeTour(true)}}return}
+  if(tour)return;
   if(a==="daily")newGame(true);else if(a==="rand")newGame(false);
   else if(a==="home"){screen="home";G=null;render()}
   else if(a==="node")chooseNode(+arg);
