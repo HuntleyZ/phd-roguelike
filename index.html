@@ -385,7 +385,7 @@ const CARDS={
   /* ♦ 写作 */
   inspire:{n:"文思泉涌",s:"d",c:[2,1],d:u=>`稿子 +1；本回合之前每打过 1 张 ♦，稿子再 +1`,f:(g,u)=>{g.wri+=1+(g.suits.d||0)}},
   rush:{n:"通宵赶稿",s:"d",c:[0,0],d:u=>`稿子 +1，头发 -${u?3:6}`,f:(g,u)=>{g.wri++;hairLose(g,u?3:6)}},
-  figure:{n:"画实验图",s:"d",c:[1,1],d:u=>`稿子 +1；下一张 ♠ 牌额外生效一次${u?"，抽 1 张牌":""}`,f:(g,u)=>{g.wri++;g.echo="s";if(u)draw(g,1)}},
+  figure:{n:"画实验图",s:"d",c:[1,1],d:u=>`稿子 +1；下一张 ♠ 牌额外生效一次（可叠加）${u?"，抽 1 张牌":""}`,f:(g,u)=>{g.wri++;g.echo.s=(g.echo.s||0)+1;if(u)draw(g,1)}},
   rewrite:{n:"推倒重写",s:"d",c:[3,2],d:u=>`稿子 +4，点子 +1`,f:(g,u)=>{g.wri+=4;g.idea++}},
   intro:{n:"重写引言",s:"d",c:[2,2],d:u=>`稿子 +2，下次投稿录用率 +${u?25:15}%`,f:(g,u)=>{g.wri+=2;g.buffAcc+=u?.25:.15}},
   latex:{n:"LaTeX 排版",s:"d",c:[0,0],d:u=>`本回合下一张 ♦ 牌费用 -1${u?"，抽 1 张牌":""}`,f:(g,u)=>{g.dDisc=true;if(u)draw(g,1)}},
@@ -410,10 +410,10 @@ const CARDS={
   peer:{n:"帮导师审稿",s:"c",c:[1,1],d:u=>`点子 +1，导师好感 +${u?6:3}`,f:(g,u)=>{g.idea++;favAdd(g,u?6:3)}},
   meeting:{n:"组会汇报",s:"c",c:[2,2],d:u=>`导师好感 +6，点子 +1，稿子 +${1+u}`,f:(g,u)=>{favAdd(g,6);g.idea++;g.wri+=1+u}},
   ask:{n:"顺便请教",s:"c",c:[0,0],d:u=>`上一张打出的是 ♠：点子 +1${u?"，抽 1 张牌":""}；否则抽 1 张牌`,f:(g,u)=>{if(g.lastSuit==="s"){g.idea++;if(u)draw(g,1)}else draw(g,1)}},
-  pitch:{n:"讲给导师听",s:"c",c:[1,1],d:u=>`导师好感 +${u?5:3}；下一张 ♦ 牌额外生效一次`,f:(g,u)=>{favAdd(g,u?5:3);g.echo="d"}},
+  pitch:{n:"讲给导师听",s:"c",c:[1,1],d:u=>`导师好感 +${u?5:3}；下一张 ♦ 牌额外生效一次（可叠加）`,f:(g,u)=>{favAdd(g,u?5:3);g.echo.d=(g.echo.d||0)+1}},
   /* ♥ 养生与卖头发 */
   sleepin:{n:"周末补觉",s:"h",c:[2,2],d:u=>`头发 +${u?25:20}，下回合多抽 1 张牌`,f:(g,u)=>{hairAdd(g,u?25:20);g.next.draw++}},
-  walk:{n:"散步",s:"h",c:[1,1],d:u=>`头发 +${u?8:5}；下一张 ♠ 牌额外生效一次`,f:(g,u)=>{hairAdd(g,u?8:5);g.echo="s"}},
+  walk:{n:"散步",s:"h",c:[1,1],d:u=>`头发 +${u?8:5}；下一张 ♠ 牌额外生效一次（可叠加）`,f:(g,u)=>{hairAdd(g,u?8:5);g.echo.s=(g.echo.s||0)+1}},
   shower:{n:"洗澡时想到的",s:"h",c:[1,1],d:u=>`头发 +${u?8:5}，点子 +1`,f:(g,u)=>{hairAdd(g,u?8:5);g.idea++}},
   reform:{n:"洗心革面",s:"h",c:[1,1],d:u=>`暴雷值 -${u?45:30}`,f:(g,u)=>{boomAdd(g,u?-45:-30)}},
   slack:{n:"摸鱼",s:"h",c:[1,1],d:u=>`头发 +${u?15:10}`,f:(g,u)=>{hairAdd(g,u?15:10);g.stats.slack++}},
@@ -941,20 +941,20 @@ const cardChoice=id=>({label:CARDS[id].n,sub:`${SUIT[CARDS[id].s]} 费用 ${CARD
 const relicChoice=k=>({label:RELICS[k].n,sub:RELICS[k].d});
 const freeRelics=g=>Object.keys(RELICS).filter(k=>!has(g,k)&&unlocked(k));
 async function offerRelic(g,n,kicker,title,body){
-  let rs=sample(g,freeRelics(g),n);if(!rs.length)return;
+  let rs=sample(g,freeRelics(g),n),no=false;if(!rs.length)return;
   for(;;){
-    const can=(g.aid.reroll||0)<2&&freeRelics(g).length>n;
-    const i=await modal({kicker,title,body,choices:[...rs.map(relicChoice),...(can?[{label:"换一批",sub:"用 1 张咖啡券，每局最多换 2 次"}]:[])]});
-    if(i>=rs.length){if(await askAid(g,"reroll","把这几件换成另外几件。"))rs=sample(g,freeRelics(g).filter(k=>!rs.includes(k)),n);continue}
+    const can=!no&&(g.aid.reroll||0)<2&&freeRelics(g).length>n;
+    const i=await modal({kicker,title,body,choices:[...rs.map(relicChoice),...(can?[{label:"换一批",sub:`用 1 张咖啡券（你有 ${meta.tk} 张），每局最多换 2 次`}]:[])]});
+    if(i>=rs.length){if(await askAid(g,"reroll","把这几件换成另外几件。"))rs=sample(g,freeRelics(g).filter(k=>!rs.includes(k)),n);else no=true;continue}
     gainRelic(g,rs[i]);say(g,`获得遗物：${RELICS[rs[i]].n}`);checkTitles(g);return;
   }
 }
 async function offerCard(g,kicker,title,body){
-  let opts=sample(g,POOL.filter(unlocked),3);
+  let opts=sample(g,POOL.filter(unlocked),3),no=false;
   for(;;){
-    const can=(g.aid.reroll||0)<2;
-    const c=await modal({kicker,title,body,choices:[...opts.map(cardChoice),{label:"不拿",sub:"保持牌库精简"},...(can?[{label:"换一批",sub:"用 1 张咖啡券，每局最多换 2 次"}]:[])]});
-    if(c===4){if(await askAid(g,"reroll","把这三张换成另外三张。"))opts=sample(g,POOL.filter(k=>unlocked(k)&&!opts.includes(k)),3);continue}
+    const can=!no&&(g.aid.reroll||0)<2;
+    const c=await modal({kicker,title,body,choices:[...opts.map(cardChoice),{label:"不拿",sub:"保持牌库精简"},...(can?[{label:"换一批",sub:`用 1 张咖啡券（你有 ${meta.tk} 张），每局最多换 2 次`}]:[])]});
+    if(c===4){if(await askAid(g,"reroll","把这三张换成另外三张。"))opts=sample(g,POOL.filter(k=>unlocked(k)&&!opts.includes(k)),3);else no=true;continue}
     if(c<3){g.deck.push(mk(g,opts[c]));say(g,`牌库加入：${CARDS[opts[c]].n}`)}
     return;
   }
@@ -1054,7 +1054,7 @@ function startWork(g,type){
 async function startTurnW(g){
   busy=true;g.work.t++;
   await resolveReviews(g,false);
-  g.kbdUsed=false;g.iceUsed=false;g.flow=0;g.hot=false;g.ranExp=false;g.turnPlays=0;g.extraE=0;g.suits={};g.rainbow=false;g.echo=null;g.lastSuit=null;g.dDisc=false;
+  g.kbdUsed=false;g.iceUsed=false;g.flow=0;g.hot=false;g.ranExp=false;g.turnPlays=0;g.extraE=0;g.suits={};g.rainbow=false;g.echo={};g.lastSuit=null;g.dDisc=false;
   let e=3+(g.adv==="push"?1:0)+(has(g,"cafe")?1:0)+(g.work.type==="D"?1:0)+(has(g,"bald")&&g.hair<=30?1:0)-(!has(g,"bald")&&g.hair<=30?1:0)+g.carry;g.carry=0;
   e=Math.min(5,e);
   if(g.adv==="biz"&&g.work.t===1){e=Math.max(1,e-1);g.exp+=2;g.money+=10;say(g,"被拉去做横向：精力 -1，实验 +2，经费 +10。")}
@@ -1077,7 +1077,10 @@ function playCard(i,t){
   const d=CARDS[c.id],u=c.up?1:0,cost=cardCost(g,c),fee=fibFee(g);
   if(d.tg&&!t){busy=true;pickTarget(g,c).then(k=>{busy=false;if(k)playCard(g.hand.indexOf(c),k);else render()});return}
   g.energy-=cost;g.money-=fee;g.hand.splice(i,1);if(d.s==="d")g.dDisc=false;
-  const twice=!!g.echo&&g.echo===d.s;if(twice)g.echo=null;
+  /* 每张“下一张某花色额外生效”攒一层，同花色的下一张牌消耗一层多结算一次。
+     多结算的那次如果又给了一层，就留给再下一张，不会当场连锁 */
+  if(!g.echo||typeof g.echo!=="object")g.echo={};
+  const twice=(g.echo[d.s]||0)>0;if(twice)g.echo[d.s]--;
   d.f(g,u,t);if(twice){d.f(g,u,t);say(g,`${d.n}额外生效了一次。`)}if(d.boom){boomAdd(g,d.boom);g.stats.dirty++}
   {const sc=g.suits;sc[d.s]=(sc[d.s]||0)+1;if(sc[d.s]>g.stats.maxSuit)g.stats.maxSuit=sc[d.s];
    if(sc[d.s]===(has(g,"flush")?2:3)){const F=FLUSH[d.s];F[1](g);if(has(g,"double"))F[1](g);g.stats.flush++;say(g,`同花 ${SUIT[d.s]}：${F[0]}${has(g,"double")?"，翻倍":""}。`);toast(d.s,`${SUIT[d.s]} ×${sc[d.s]} · 同花`,pickLine(FLAVOR[d.s].f),F[0]+(has(g,"double")?"（荧光笔：再来一份）":""))}
@@ -1263,7 +1266,7 @@ async function rest(g){
 }
 async function shop(g){
   const k=(has(g,"discount")?.75:1)*(g.twist==="freeze"?1.5:1),P=x=>Math.round(x*k);
-  let removed=0,cut=false;const rmBase=30+15*g.removes+10*(g.year-1);
+  let removed=0,cut=false,noCut=false;const rmBase=30+15*g.removes+10*(g.year-1);
   const items=[...sample(g,POOL.filter(unlocked),3).map(id=>({kind:"card",id,price:P(18+Math.floor(g.rnd()*14))})),...sample(g,freeRelics(g),2).map(id=>({kind:"relic",id,price:P(95+12*(g.year-1))})),
     {kind:"intern",price:P(45+15*g.intern)},{kind:"up",price:P(35)},{kind:"remove",price:P(rmBase)},{kind:"tonic",price:P(15)}];
   for(let guard=0;guard<14;guard++){
@@ -1276,9 +1279,9 @@ async function shop(g){
       :x.kind==="remove"?{label:`删一张牌 · ${x.price} 经费`,sub:`从牌库永久移除一张牌。每家店最多删 2 张，第二张翻倍；删得越多、年级越高越贵`}
       :{label:`生发水 · ${x.price} 经费`,sub:"头发 +20"};
     const no=live.filter(x=>!can.includes(x)).map(x=>lab(x).label).join("、");
-    const i=await modal({kicker:"二手群",title:`你有 ${g.money} 经费`,body:no?`买不起：${esc(no)}`:"",choices:[...can.map(lab),{label:"离开",sub:""},...(!cut&&live.length?[{label:"砍一刀",sub:"用 1 张咖啡券，本店最贵的一件半价"}]:[])]});
+    const i=await modal({kicker:"二手群",title:`你有 ${g.money} 经费`,body:no?`买不起：${esc(no)}`:"",choices:[...can.map(lab),{label:"离开",sub:""},...(!cut&&!noCut&&live.length?[{label:"砍一刀",sub:`用 1 张咖啡券（你有 ${meta.tk} 张），本店最贵的一件半价`}]:[])]});
     if(i===can.length)return;
-    if(i>can.length){if(await askAid(g,"bargain","让卖家把最贵的那件打五折。每家店 1 次。")){cut=true;const top=live.reduce((a,b)=>b.price>a.price?b:a);top.price=Math.round(top.price/2);say(g,"卖家咬牙给你打了五折。")}continue}const x=can[i];g.money-=x.price;
+    if(i>can.length){if(!await askAid(g,"bargain","让卖家把最贵的那件打五折。每家店 1 次。")){noCut=true;continue}{cut=true;const top=live.reduce((a,b)=>b.price>a.price?b:a);top.price=Math.round(top.price/2);say(g,"卖家咬牙给你打了五折。")}continue}const x=can[i];g.money-=x.price;
     if(x.kind==="card"){x.sold=true;g.deck.push(mk(g,x.id))}
     else if(x.kind==="relic"){x.sold=true;gainRelic(g,x.id)}
     else if(x.kind==="tonic"){x.sold=true;hairAdd(g,20)}
@@ -1503,7 +1506,7 @@ function rulesHtml(){return `    <div class="kicker" style="margin-top:10px">基
         <tr><td>♥ 养生</td><td>头发 +6</td><td>精力 +1，头发 +10</td></tr>
         <tr><td>★ 阴招</td><td>下次投稿录用率 +25%</td><td>暴雷值 -15</td></tr></table>
       <p><b>杂色</b>♠♦♣♥ 四种都出过，抽 1 张牌。</p>
-      <p><b>出牌顺序</b>“画实验图”“散步”打出后，下一张 ♠ 牌额外生效一次；“讲给导师听”让下一张 ♦ 额外生效一次；“LaTeX 排版”让下一张 ♦ 少 1 费；“趁热打铁”在上一张是 ♦ 时多给点子，“顺便请教”在上一张是 ♠ 时给点子。</p>
+      <p><b>出牌顺序</b>“画实验图”“散步”打出后，下一张 ♠ 牌额外生效一次（可叠加）；“讲给导师听”让下一张 ♦ 额外生效一次。这类效果可以叠加：打两张，接下来两张同花色的牌各多生效一次；“LaTeX 排版”让下一张 ♦ 少 1 费；“趁热打铁”在上一张是 ♦ 时多给点子，“顺便请教”在上一张是 ♠ 时给点子。</p>
       <p><b>相关遗物</b>同花顺手册：同花只要 2 张、大同花只要 4 张。荧光笔：同花和大同花奖励翻倍。四色圆珠笔：杂色时额外精力 +1。</p>
       <p class="muted">每回合重新计数。打牌时状态栏会显示本回合每种花色出了几张。</p>
     </details>
@@ -1597,7 +1600,7 @@ function statusView(g){
     ${g.boom>0||g.strikes?`<div class="meter boom" data-tour="boom"><span class="num">暴雷值 ${Math.round(g.boom)} · 每回合 ${pct(boomP(g))} 概率被学术委员会抽中${g.strikes?" · 已被通报 1 次，再犯开除":""}</span><div class="bar"><i style="width:${clamp(g.boom,0,100)}%"></i></div></div>`:""}
     <div class="tokens num" data-tour="mats">
       ${w?`<span class="tok en" data-tour="energy">精力<b>${g.energy}</b></span><span class="tok buff">额外精力 ${g.extraE}/${g.extraCap}</span>`:""}<span class="tok">点子<b>${g.idea}</b></span><span class="tok">实验<b>${g.exp}</b></span><span class="tok">稿子<b>${g.wri}</b></span><span class="tok">经费<b>${g.money}</b></span>${g.melon?`<span class="tok">瓜<b>${g.melon}</b></span>`:""}
-      ${w&&g.turnPlays?`<span class="tok buff">本回合花色 ${Object.keys(g.suits).map(x=>SUIT[x]+g.suits[x]).join(" ")}</span>`:""}${w&&w.type==="D"?`<span class="tok buff">${w.big?"DDL 赶上了":"DDL：还没投出顶会或 Oral"}</span>`:""}${w&&!w.subs?`<span class="tok buff">本站还没投稿，收工时导师好感 -${taxOf(g)}</span>`:""}${g.stats.moon&&!g.offerDone?`<span class="tok buff">实习 ${g.stats.moon}/${offerNeed(g)}</span>`:""}${fee?`<span class="tok buff">下一张牌扣 ${fee} 经费</span>`:""}${g.buffAcc?`<span class="tok buff">下次录用 +${pct(g.buffAcc)}</span>`:""}${g.hot?`<span class="tok buff">热点 ×1.5</span>`:""}${g.nextBonus>0?`<span class="tok buff">憋大招 +${pct(g.nextBonus)}</span>`:""}${g.arxiv>0?`<span class="tok buff">arXiv 保护 ${g.arxiv}</span>`:""}${g.flow>0?`<span class="tok buff">心流 还能抽 ${g.flow}</span>`:""}${g.intern?`<span class="tok buff">本科生 ×${g.intern}</span>`:""}${g.next.exp||g.next.wri||g.next.draw?`<span class="tok buff">下回合：${[g.next.exp?`实验 +${g.next.exp}`:"",g.next.wri?`稿子 +${g.next.wri}`:"",g.next.draw?`多抽 ${g.next.draw}`:""].filter(Boolean).join("，")}</span>`:""}
+      ${w&&g.echo&&typeof g.echo==="object"&&Object.keys(g.echo).some(k=>g.echo[k]>0)?`<span class="tok buff">待加成：${Object.keys(g.echo).filter(k=>g.echo[k]>0).map(k=>SUIT[k]+"×"+g.echo[k]).join(" ")}</span>`:""}${w&&g.turnPlays?`<span class="tok buff">本回合花色 ${Object.keys(g.suits).map(x=>SUIT[x]+g.suits[x]).join(" ")}</span>`:""}${w&&w.type==="D"?`<span class="tok buff">${w.big?"DDL 赶上了":"DDL：还没投出顶会或 Oral"}</span>`:""}${w&&!w.subs?`<span class="tok buff">本站还没投稿，收工时导师好感 -${taxOf(g)}</span>`:""}${g.stats.moon&&!g.offerDone?`<span class="tok buff">实习 ${g.stats.moon}/${offerNeed(g)}</span>`:""}${fee?`<span class="tok buff">下一张牌扣 ${fee} 经费</span>`:""}${g.buffAcc?`<span class="tok buff">下次录用 +${pct(g.buffAcc)}</span>`:""}${g.hot?`<span class="tok buff">热点 ×1.5</span>`:""}${g.nextBonus>0?`<span class="tok buff">憋大招 +${pct(g.nextBonus)}</span>`:""}${g.arxiv>0?`<span class="tok buff">arXiv 保护 ${g.arxiv}</span>`:""}${g.flow>0?`<span class="tok buff">心流 还能抽 ${g.flow}</span>`:""}${g.intern?`<span class="tok buff">本科生 ×${g.intern}</span>`:""}${g.next.exp||g.next.wri||g.next.draw?`<span class="tok buff">下回合：${[g.next.exp?`实验 +${g.next.exp}`:"",g.next.wri?`稿子 +${g.next.wri}`:"",g.next.draw?`多抽 ${g.next.draw}`:""].filter(Boolean).join("，")}</span>`:""}
     </div>
   </section>`;
 }
