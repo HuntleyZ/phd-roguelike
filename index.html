@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<!-- 读博肉鸽 · 作者 鹿力鹿力在努力（HuntleyZ） · © 2026 HuntleyZ，保留所有权利 -->
+<!-- 读博肉鸽 · 作者 HuntleyZ · © 2026 HuntleyZ，保留所有权利 -->
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>读博肉鸽</title>
-<meta name="author" content="鹿力鹿力在努力">
+<meta name="author" content="HuntleyZ">
 <meta name="copyright" content="© 2026 HuntleyZ">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@600;900&display=swap" rel="stylesheet">
@@ -228,7 +228,7 @@ textarea.share{width:100%;min-height:150px;font:inherit;font-size:13px;padding:8
     <p>正在加载…</p>
   </section>
 </div>
-<footer class="foot">读博肉鸽 · 作者 鹿力鹿力在努力 · © 2026 HuntleyZ，保留所有权利</footer>
+<footer class="foot">读博肉鸽 · 作者 HuntleyZ · © 2026 HuntleyZ，保留所有权利</footer>
 <div id="modal"></div>
 
 <script>
@@ -1474,7 +1474,7 @@ function viewHome(){
   <section class="panel"><div class="kicker">称号墙 · 已解锁 ${n}/${TITLES.length}</div>
     <div class="titles">${TITLES.map(t=>`<div class="title ${owned[t.id]?"on":""}"><b>${esc(t.n)}</b>${owned[t.id]?esc(t.d):"？？？"}</div>`).join("")}</div>
   </section>
-  <section class="panel thanks"><b>作者</b><br>鹿力鹿力在努力<br><br><b>鸣谢</b><br>Max Hui Bai 的桌游 Publish or Perish 提供了很多启发，推荐大家去玩！<br>感谢朋友们的优化意见：UI 和文案来自橘子吉，数值打磨来自 Dar1ing。也谢谢神之龙和 move 的试玩反馈。</section>`;
+  <section class="panel thanks"><b>作者</b><br>HuntleyZ<br><br><b>鸣谢</b><br>Max Hui Bai 的桌游 Publish or Perish 提供了很多启发，推荐大家去玩！<br>感谢朋友们的优化意见：UI 和文案来自橘子吉，数值打磨来自 Dar1ing。也谢谢神之龙和 move 的试玩反馈。</section>`;
 }
 function libItem(name,body,on,lock){return `<div class="title ${on?"on":"off"}"><b>${esc(name)}</b>${on?body:"？？？"}${lock?`<br>未解锁：需要称号“${esc(lock)}”`:""}</div>`}
 function viewLib(){
