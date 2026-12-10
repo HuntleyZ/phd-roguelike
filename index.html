@@ -192,6 +192,21 @@ textarea.share{width:100%;min-height:150px;font:inherit;font-size:13px;padding:8
 .rulebox .rules div{font-size:15px;line-height:1.65}
 .rulebox .rules b{font-size:17px;margin-bottom:2px}
 .resume{border:2px solid var(--accent)}
+.suitbox{grid-column:1/-1;border-left:3px solid var(--accent);padding:2px 0 2px 10px}
+.suitbox summary{cursor:pointer;list-style:none}
+.suitbox summary::-webkit-details-marker{display:none}
+.suitbox summary b{display:block;font-family:var(--display)}
+.suitbox .more{color:var(--link);margin-left:6px;white-space:nowrap}
+.suitbox .more::after{content:" ▾"}
+.suitbox[open] .more::after{content:" ▴"}
+.suitbox p{margin:8px 0 0}
+.suittab{border-collapse:collapse;margin-top:6px;width:100%;font-size:14px}
+.suittab th,.suittab td{border-bottom:1px solid var(--line);padding:5px 6px;text-align:left;vertical-align:top}
+.suittab th{font-family:var(--display);font-weight:700}
+.suittab td:first-child{white-space:nowrap}
+.suitbox p b{font-family:var(--display);margin-right:6px}
+.rulebox .suitbox{font-size:15px;line-height:1.65}
+.rulebox .suitbox summary b{font-size:17px;margin-bottom:2px}
 .coupon{margin-top:8px}
 .coupon summary{cursor:pointer;color:var(--link);font-size:14px}
 .coupon p,.coupon li{font-size:14px;line-height:1.65;margin:6px 0}
@@ -406,8 +421,8 @@ const RELICS={
   groupowner:{n:"吃瓜群群主",d:"每次吃瓜多得 1 个瓜，头发 +6"},
   thermos:{n:"保温杯",d:"每年开学时，三位同门的好感不再自然下降"},
   whitelist:{n:"白名单期刊目录",d:"暴雷值每回合多降 2 点"},
-  flush:{n:"同花顺手册",d:"同花只需要 2 张同花色的牌"},
-  double:{n:"荧光笔",d:"同花的奖励翻倍"},
+  flush:{n:"同花顺手册",d:"同花只需要 2 张同花色的牌，大同花只需要 4 张"},
+  double:{n:"荧光笔",d:"同花和大同花的奖励翻倍"},
   palette:{n:"四色圆珠笔",d:"一回合四种花色都出过时，除了抽 1 张牌，额外精力 +1"}
 };
 const ADVISORS={
@@ -1323,7 +1338,19 @@ function rulesHtml(){return `    <div class="kicker" style="margin-top:10px">基
     <div><b>留校察看</b>年度考核只差 1 时，每局有一次留校察看：不出局，但导师好感 -15，明年考核线 +1。</div>
     </div><div class="kicker" style="margin-top:12px">进阶</div><div class="rules">
     <div><b>关系</b>导师管录用：哪一站没投稿，组会就掉好感，被拒也掉，归零劝退。三位同门每局随机，称号决定效果；好感到 90 可以表白，成了效果翻倍。</div>
-    <div><b>花色</b>一回合里同一花色打到第 3 张有“同花”，第 5 张有“大同花”；♠♦♣♥ 四种都出过再抽 1 张牌。有的牌会让下一张某花色的牌额外生效一次，或者看上一张出的是什么花色，出牌顺序有讲究。</div>
+    <details class="suitbox"><summary><b>花色</b>牌角的 ♠♦♣♥★。同一回合里同花色凑够张数有奖励，出牌顺序也有讲究。<span class="more">点开看细节</span></summary>
+      <p>同一回合里同花色打到第 3 张触发“同花”，打到第 5 张再触发“大同花”，两个奖励都拿：</p>
+      <table class="suittab"><tr><th>花色</th><th>同花（第 3 张）</th><th>大同花（第 5 张）</th></tr>
+        <tr><td>♠ 科研</td><td>点子 +1</td><td>点子 +1，实验 +2</td></tr>
+        <tr><td>♦ 写作</td><td>稿子 +1</td><td>稿子 +3</td></tr>
+        <tr><td>♣ 人脉</td><td>导师好感 +4</td><td>导师好感 +6，下次投稿录用率 +30%</td></tr>
+        <tr><td>♥ 养生</td><td>头发 +6</td><td>精力 +1，头发 +10</td></tr>
+        <tr><td>★ 阴招</td><td>下次投稿录用率 +25%</td><td>暴雷值 -15</td></tr></table>
+      <p><b>杂色</b>♠♦♣♥ 四种都出过，抽 1 张牌。</p>
+      <p><b>出牌顺序</b>“画实验图”“散步”打出后，下一张 ♠ 牌额外生效一次；“讲给导师听”让下一张 ♦ 额外生效一次；“LaTeX 排版”让下一张 ♦ 少 1 费；“趁热打铁”在上一张是 ♦ 时多给点子，“顺便请教”在上一张是 ♠ 时给点子。</p>
+      <p><b>相关遗物</b>同花顺手册：同花只要 2 张、大同花只要 4 张。荧光笔：同花和大同花奖励翻倍。四色圆珠笔：杂色时额外精力 +1。</p>
+      <p class="muted">每回合重新计数。打牌时状态栏会显示本回合每种花色出了几张。</p>
+    </details>
     <div><b>消耗</b>写着“消耗”的牌打出后从牌库永久移除。</div>
     <div><b>暴雷</b>阴招牌（★）一张顶好几张，但会涨暴雷值。每回合学术委员会抽查，被查到两次直接开除。</div>
     <div><b>变故</b>导师换人、领域被冲烂、经费紧张……开年公布，全年有效。</div>
