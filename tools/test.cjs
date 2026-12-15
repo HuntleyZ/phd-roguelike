@@ -5,7 +5,14 @@ const a=engine(o=>{dialogs.push(o);return o.kicker==='外援'?o.choices.length-1
 async function start(seed=1){await a.start(seed);const g=a.G;g.relics=[];return g}
 const papers=h=>Array.from({length:h},()=>({v:'ws',title:'test',cites:h,peak:1,age:0,mu:1,sig:1}));
 (async()=>{
-  let g=await start();
+  const fresh=engine(()=>0);
+  const menu=b=>Array.from(b.viewHome().matchAll(/class="btn( ghost)?" data-a="(lesson|daily|rand)"/g),m=>m[2]+(m[1]?'':'*'));
+  const intro=['lesson*','daily','rand'],normal=['daily*','rand','lesson'];
+  assert.deepEqual(menu(fresh),intro);
+  fresh.startLesson();fresh.lessonAction('exit');assert.deepEqual(menu(fresh),intro);
+  fresh.startLesson();for(const [key] of fresh.LESSON)fresh.lessonAction(key);
+  assert.deepEqual(menu(fresh),normal);assert(!fresh.viewHome().includes('第一次玩？'));
+  let g=await start();assert.deepEqual(menu(a),normal);
   assert(!g.rookie);assert.equal(a.hIndex([{cites:.99}]),0);
   for(const [type,[field,n]] of Object.entries({grind:['exp',1],water:['wri',1],genius:['idea',1],social:['buffAcc',.2],rich:['money',9],zen:['hair',8]})){
     g.mates[0].t=type;g.hair=50;g.lover='m0';const before=g[field];a.partnerHelp(g);assert.equal(g[field],before+n);

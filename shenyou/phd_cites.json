@@ -1,0 +1,8 @@
+{
+  "boardKind": "PLAYER_VALUE",
+  "reducer": "MAX",
+  "rankDirection": "DESC",
+  "selectedViewCodes": ["fourweekly"],
+  "inputBounds": {"min": 0, "max": 9007199254740991},
+  "entryBounds": {"min": 0, "max": 9007199254740991}
+}

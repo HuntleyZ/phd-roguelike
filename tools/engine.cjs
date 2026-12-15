@@ -7,7 +7,7 @@ const build=new Function('window','document','localStorage','Math','fetch','setT
   return {...window.__api,
     get meta(){return meta},get G(){return G},get screen(){return screen},get busy(){return busy},
     reset(){G=null;owned={};best=null;meta={day:dayStr(),games:2,ad:0,share:0,runs:0,tk:0}},
-    startLesson,lessonAction,lessonView,LESSON,MOTIONS,SCENES,boss,initCohorts,graduateMates,partnerHelp,labEvent,loveCheck,relEffect,PARTNERS,
+    viewHome,startLesson,lessonAction,lessonView,LESSON,MOTIONS,SCENES,boss,initCohorts,graduateMates,partnerHelp,labEvent,loveCheck,relEffect,PARTNERS,
     shop,randomEvent,afterNode,bagHtml,deckChoice,viewPlay,ADVISORS,hashStr,rs};`);
 module.exports=function engine(bot){
   const mem=new Map(),noop=()=>{},math=Object.create(Math);

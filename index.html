@@ -249,7 +249,6 @@ textarea.share{width:100%;min-height:150px;font:inherit;font-size:13px;padding:8
 .linkbtn{background:none;border:0;color:var(--muted);text-decoration:underline;font:inherit;font-size:13px;cursor:pointer;padding:6px}
 .dlg-x{position:sticky;top:-6px;align-self:flex-end;margin:-8px -8px -40px 0;z-index:2;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:24px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.15);flex:none}
 .coupon{margin-top:8px}
-.nm-input{font:inherit;font-size:17px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);width:100%}
 .lbtab{border-collapse:collapse;width:100%;margin-top:12px;font-size:15px}
 .lbtab th,.lbtab td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left;vertical-align:top}
 .lbtab th{font-family:var(--display)}
@@ -786,24 +785,101 @@ let seen={c:{},r:{},e:{},t:{}};try{const z=JSON.parse(localStorage.getItem("phd-
 function mark(k,id){if(!seen[k][id]){seen[k][id]=1;seen.dirty=true}}
 function saveSeen(){if(!seen.dirty)return;seen.dirty=false;try{localStorage.setItem("phd-rogue-seen",JSON.stringify({c:seen.c,r:seen.r,e:seen.e,t:seen.t}))}catch(e){}}
 function gainRelic(g,k){g.relics[g.relics.length]=k;mark("r",k)}
-/* 咖啡券：每天 3 局免费，之后每局 1 张；局内外援也收券。测试版的广告是模拟的 */
-const FREE_RUNS=3,AD_CAP=10,AID={run:"再开一局",retake:"延期重考",wig:"戴假发",reroll:"换一批",bargain:"砍一刀"};
+/* 咖啡券：每天 5 局免费，之后每局 1 张；局内外援也收券 */
+const FREE_RUNS=5,AD_CAP=10,AID={run:"再开一局",retake:"延期重考",wig:"戴假发",reroll:"换一批",bargain:"砍一刀"};
 let meta={tk:0,day:"",runs:0,ad:0,share:0};try{const z=JSON.parse(localStorage.getItem("phd-rogue-meta")||"null");if(z)Object.assign(meta,z)}catch(e){}
 function dayStr(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`}
 function metaRoll(){const t=dayStr();if(meta.day!==t){meta.day=t;meta.runs=0;meta.ad=0;meta.share=0}}
 function metaSave(){try{localStorage.setItem("phd-rogue-meta",JSON.stringify(meta))}catch(e){}}
-async function watchAd(){metaRoll();if(meta.ad>=AD_CAP)return false;
-  await modal({kicker:"模拟广告",title:"这里会播一条激励视频",body:"测试版没有接真实广告，点一下就算看完。正式版要看完才发券。",choices:[{label:"看完了",sub:"咖啡券 +1"}]});
-  meta.ad++;meta.tk++;metaSave();return true}
-async function askAid(g,kind,text){
+/* 神游仅在专用构建中加载 SDK。绝不从星光币路径扣费。 */
+const COFFEE_TYPE='coffee_ticket';
+let adPlaying=false,adOffer=null,adNotice='',sdkPromise=null,adRefresh=null;
+function gameSDK(){
+  if(!window.GameSDK)return Promise.resolve(null);
+  sdkPromise??=window.GameSDK.init().catch(e=>{sdkPromise=null;throw e});
+  return sdkPromise;
+}
+function adLabel(){
+  if(meta.ad>=AD_CAP)return '今日领取已达上限';
+  if(!adOffer)return adRefresh?'正在查询广告…':'当前渠道暂无广告';
+  return `${adOffer.pending?'继续看广告':'看广告'}领 1 张（今天 ${meta.ad}/${AD_CAP}）`;
+}
+function refreshAds(){
+  if(adRefresh)return adRefresh;
+  if(!window.GameSDK){adOffer=null;return Promise.resolve()}
+  adRefresh=(async()=>{
+    let timer;
+    try{
+      const query=async()=>{
+        const {exchange:api}=await gameSDK();
+        const {items}=await api.listItems();
+        const item=items.find(x=>x.targetType===COFFEE_TYPE&&x.targetAmount===1&&x.adWatchCount===1&&x.availableVia?.includes('ad'));
+        if(!item)return null;
+        const {orders}=await api.pendingAds();
+        const pending=orders.find(o=>o.adOrderId&&(o.exchangeItemId===item.id||o.targetType===COFFEE_TYPE));
+        return {api,item,pending};
+      };
+      adOffer=await Promise.race([query(),new Promise((_,reject)=>{timer=setTimeout(reject,5000)})]);
+    }catch{adOffer=null}
+    finally{clearTimeout(timer);adRefresh=null}
+    if(!window.__bot&&screen==='home'){
+      const btn=document.querySelector('[data-a="ad"]');
+      if(btn){metaRoll();btn.textContent=adLabel();btn.disabled=!adOffer||meta.ad>=AD_CAP||adPlaying}
+    }
+  })();
+  return adRefresh;
+}
+function grantCoffee(order){
+  const {adOrderId,bizId,exchangeOrderId,targetType,targetAmount}=order;
+  if(!adOrderId||targetType!==COFFEE_TYPE||targetAmount!==1)throw Error('Invalid coffee delivery');
   metaRoll();
+  const receipts=meta.adReceipts||[];
+  if(receipts.some(r=>r.adOrderId===adOrderId))return false;
+  if(meta.ad>=AD_CAP)throw Error('Daily limit');
+  const next={...meta,tk:meta.tk+1,ad:meta.ad+1,adReceipts:[...receipts,{adOrderId,bizId,exchangeOrderId}]};
+  // 发券和订单号同一次落盘。存储失败必须让平台知道，不能吞掉异常。
+  localStorage.setItem('phd-rogue-meta',JSON.stringify(next));
+  Object.assign(meta,next);return true;
+}
+async function watchAd(){
+  metaRoll();if(adPlaying||meta.ad>=AD_CAP||!adOffer)return false;
+  const {api,item,pending}=adOffer;
+  let granted=false,delivered=false,failed=false;
+  const deliver=async order=>{
+    try{if(grantCoffee(order))granted=true;delivered=true}
+    catch(e){failed=true;throw e}
+  };
+  adPlaying=true;adNotice='正在等待神游确认…';music.sync();
+  try{
+    // 播放前先检查浏览器是否允许保存奖励。
+    try{localStorage.setItem('phd-rogue-meta',JSON.stringify(meta))}
+    catch{adNotice='无法保存咖啡券，请检查浏览器存储权限。';return false}
+    if(pending)await api.resumeAd({adOrderId:pending.adOrderId,deliver});
+    else await api.exchange({exchangeItemId:item.id,via:'ad',deliver});
+    if(!delivered)adNotice='尚未收到发券确认，请稍后查看余额。';
+  }catch(e){
+    if(e?.code==='AD_USER_CANCELLED')adNotice='广告未看完，未消耗领取次数。';
+    else adNotice='暂时无法确认广告结果，请稍后查看咖啡券余额。';
+  }finally{
+    if(delivered)adNotice=granted?'咖啡券 +1，已放入背包。':'这笔奖励已经领取过了。';
+    else if(failed)adNotice='咖啡券保存失败，请稍后重试原订单。';
+    adOffer=null;adPlaying=false;music.sync(true);
+    if(screen==="home"&&!window.__bot)render();
+    await refreshAds();
+  }
+  return granted;
+}
+async function askAid(g,kind,text){
+  metaRoll();let feedback="";
+  if(meta.ad<AD_CAP&&window.GameSDK)await refreshAds();
   for(;;){
+    metaRoll();
     const ch=[];if(meta.tk>0)ch.push({k:"use",label:"用 1 张咖啡券",sub:`现有 ${meta.tk} 张`});
-    if(meta.ad<AD_CAP)ch.push({k:"ad",label:"看一条广告，得 1 张券",sub:`今天还能看 ${AD_CAP-meta.ad} 条`});
+    if(adOffer&&meta.ad<AD_CAP)ch.push({k:"ad",label:adLabel(),sub:`今天还能看 ${AD_CAP-meta.ad} 条`});
     ch.push({k:"no",label:"不用了",sub:""});
-    const i=await modal({kicker:"外援",title:AID[kind],body:text,choices:ch}),k=ch[i].k;
+    const i=await modal({kicker:"外援",title:AID[kind],body:text+"<br>"+(feedback||(!adOffer||meta.ad>=AD_CAP?adLabel():"")),choices:ch}),k=ch[i].k;
     if(k==="use"){meta.tk--;metaSave();if(g){g.aidN++;g.aid[kind]=(g.aid[kind]||0)+1}return true}
-    if(k==="ad"){await watchAd();continue}
+    if(k==="ad"){await watchAd();feedback=adNotice;continue}
     return false;
   }
 }
@@ -823,94 +899,96 @@ function loadRun(){const z=peekRun();if(!z){clearRun();return false}
     g.newTitles=g.newTitles.map(id=>TITLES.find(t=>t.id===id)).filter(Boolean);
     initCohorts(g);G=g;screen=z.screen==="work"&&g.work?"work":"map";busy=false;modalState=null;tour=null;render();return true}
   catch(e){clearRun();G=null;screen="home";render();return false}}
-/* 排行榜：朋友之间小范围比一比。服务器只存昵称和成绩 */
-const API="https://43-134-59-233.sslip.io",VER="0.14";
-let me=null;try{me=JSON.parse(localStorage.getItem("phd-rogue-me")||"null")}catch(e){}
-function meSave(){try{localStorage.setItem("phd-rogue-me",JSON.stringify(me))}catch(e){}}
-const noName=()=>{try{return localStorage.getItem("phd-rogue-noname")==="1"}catch(e){return false}};
-function todayLabel(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`}
-async function api(path,body){
-  if(typeof fetch!=="function")throw new Error("这个环境不能联网");
-  const ctl=typeof AbortController!=="undefined"?new AbortController():null,tm=setTimeout(()=>ctl&&ctl.abort(),8000);
-  try{const r=await fetch(API+path,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:ctl&&ctl.signal}:{signal:ctl&&ctl.signal});
-    const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||`服务器返回 ${r.status}`);return j}
-  catch(e){if(e.name==="AbortError"||/fetch|network|load failed/i.test(e.message))throw new Error("连不上排行榜服务器");throw e}
-  finally{clearTimeout(tm)}}
-/* 名字弹窗：起名（可带口令）/ 改名 / 设口令 / 换浏览器用名字加口令登录 */
-let nameDlg=null;
-function askName(rename,why){return new Promise(res=>{nameDlg={res,err:"",busy:false,mode:rename?"rename":"reg",why:why||"",val:me&&me.name||"",pw:""};renderName()})}
-function askPass(){return new Promise(res=>{nameDlg={res,err:"",busy:false,mode:"pass",why:"",val:"",pw:""};renderName()})}
-function renderName(){if(!nameDlg)return;const d=nameDlg,M=d.mode;
-  const T={reg:"给自己起个名字",rename:"改个名字",login:"用名字和口令登录",pass:me&&me.pass?"修改口令":"设一个口令"}[M];
-  const P={reg:(d.why||"排行榜上显示这个名字，朋友们靠它认出你。")+"名字 1 到 12 个字。口令选填，设了以后换浏览器、换手机也能用这个名字。",
-    rename:"名字 1 到 12 个字，可以用中文、字母和数字。",
-    login:"在别的浏览器或手机上起过名字、也设过口令的话，在这里登录，成绩会记在同一个名字下。",
-    pass:"换浏览器、换手机时，用名字加这个口令登录。4 到 32 个字符。"}[M];
-  const nameBox=M!=="pass"?`<input id="nm" class="nm-input" maxlength="12" value="${esc(d.val)}" placeholder="${M==="login"?"你的名字":"比如：秃头研究生"}" autocomplete="off">`:"";
-  const passBox=M!=="rename"?`<input id="pw" class="nm-input" type="password" maxlength="32" value="${esc(d.pw)}" placeholder="${M==="reg"?"口令（选填）":"口令"}" autocomplete="off">`:"";
-  $modal.innerHTML=`<div class="overlay"><div class="dialog" role="dialog" aria-modal="true"><div class="kicker">排行榜</div><h3>${T}</h3>
-    <p>${esc(P)}</p>${nameBox}${passBox}
-    <p class="small" style="color:var(--accent);min-height:1.3em;margin:0">${esc(d.err)}</p>
-    <div class="row"><button class="btn" data-a="nameok" ${d.busy?"disabled":""}>${d.busy?"提交中…":M==="login"?"登录":"确定"}</button><button class="btn ghost" data-a="nameskip">${M==="reg"?"先不上榜":"取消"}</button></div>
-    ${M==="reg"?`<p class="small" style="margin:0"><a href="#" data-a="namelogin">我在别的设备起过名字</a></p>`:M==="login"&&!me?`<p class="small" style="margin:0"><a href="#" data-a="namereg">还没起过名字，起一个新的</a></p>`:""}</div></div>`;
-  const i=document.getElementById("nm"),p=document.getElementById("pw");
-  [i,p].forEach(x=>{if(!x)return;x.addEventListener("keydown",e=>{if(e.key==="Enter")submitName()});x.addEventListener("input",()=>{if(x===i)d.val=x.value;else d.pw=x.value})});
-  (i||p).focus()}
-async function submitName(){const d=nameDlg;if(!d||d.busy)return;const M=d.mode,v=(d.val||"").trim(),pw=d.pw||"";
-  if(M!=="pass"&&!v){d.err="名字不能为空";return renderName()}
-  if((M==="login"||M==="pass")&&pw.length<4||M==="reg"&&pw&&pw.length<4){d.err="口令至少 4 个字符";return renderName()}
-  d.busy=true;d.err="";renderName();
+/* 神游榜单。平台用一个整数排序，日榜高位放 h-index，低位放总引用。 */
+const todayLabel=dayStr, DAILY_BASE=1000000000;
+const BOARDS={
+  cites:{boardCode:'phd_cites',viewCode:'fourweekly',name:'四周最高引用'},
+  daily:{boardCode:'phd_seed',viewCode:'daily',name:'今日种子'}
+};
+async function leaderboard(){
+  const sdk=await gameSDK();
+  if(!sdk?.leaderboard)throw Error('神游排行榜暂不可用');
+  // 防止 Promise 解析 SDK 代理的 then 属性并把回调传给平台。
+  return {api:sdk.leaderboard};
+}
+function scoreRequests(g){
+  const {h,cites}=g.over;
+  const entries=[['cites',cites]];
+  if(g.daily)entries.push(['daily',h*DAILY_BASE+Math.min(cites,DAILY_BASE-1)]);
+  return entries.map(([key,value])=>({key,attempts:0,state:'ready',request:{boardCode:BOARDS[key].boardCode,
+    submissionId:window.crypto.randomUUID?.()||Array.from(window.crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join(''),payload:{type:'numeric',value}}}));
+}
+async function uploadRun(g){
+  const o=g.over;
+  if(!o||g.lesson!=null||o.sending||window.__bot)return;
+  if(!window.GameSDK){o.notice='请在神游内游玩以参加排行榜。';if(G===g&&screen==='end')render();return}
+  o.sending=true;
   try{
-    if(M==="rename"){const r=await api("/api/rename",{token:me.token,name:v});me.name=r.name;me.pass=r.has_pass}
-    else if(M==="pass"){await api("/api/setpass",{token:me.token,pass:pw});me.pass=true}
-    else if(M==="login"){const r=await api("/api/login",{name:v,pass:pw});me={uid:r.uid,name:r.name,token:r.token,pass:true}}
-    else{const r=await api("/api/register",pw?{name:v,pass:pw}:{name:v});me={uid:r.uid,name:r.name,token:r.token,pass:!!r.has_pass}}
-    meSave();try{localStorage.removeItem("phd-rogue-noname")}catch(e){}
-    nameDlg=null;$modal.innerHTML="";d.res(true);render();syncProg()}
-  catch(e){if(/身份失效/.test(e.message)){me=null;meSave()}d.busy=false;d.err=e.message+(/连不上/.test(e.message)&&M==="reg"?"。可以先不上榜，之后在首页再起名。":"");renderName()}}
-function closeName(){const d=nameDlg;if(!d)return;nameDlg=null;$modal.innerHTML="";if(d.mode==="reg"){try{localStorage.setItem("phd-rogue-noname","1")}catch(e){}}d.res(false);render()}
-/* 跨设备进度：称号（决定出身和卡牌解锁）、图鉴、局数、实习过没有、个人最佳。服务器只做并集和取最大 */
-function progData(){return {titles:owned,seen:{c:seen.c,r:seen.r,e:seen.e,t:seen.t},games:meta.games||0,moon:meta.moonUsed?1:0,best:best||null}}
-function applyProg(d){if(!d)return;
-  const nt=Object.keys(d.titles||{}).filter(k=>!owned[k]);nt.forEach(k=>owned[k]=1);
-  if(nt.length)try{localStorage.setItem("phd-rogue-titles",JSON.stringify(owned))}catch(e){}
-  let ns=0;["c","r","e","t"].forEach(k=>{Object.keys((d.seen||{})[k]||{}).forEach(x=>{if(!seen[k][x]){seen[k][x]=1;ns++}})});
-  if(ns){seen.dirty=true;saveSeen()}
-  if((d.games||0)>(meta.games||0)||(d.moon&&!meta.moonUsed)){meta.games=Math.max(meta.games||0,d.games||0);if(d.moon)meta.moonUsed=1;metaSave()}
-  const b=d.best;if(b&&(!best||b.h>best.h||(b.h===best.h&&b.cites>best.cites))){best=b;try{localStorage.setItem("phd-rogue-best4",JSON.stringify(best))}catch(e){}}
-  return nt.length+ns}
-let syncing=false;
-async function syncProg(){if(!me||!me.token||syncing||(typeof window!=="undefined"&&window.__bot))return;syncing=true;
-  try{const r=await api("/api/progress",{token:me.token,data:progData()});const n=applyProg(r.data);me.synced=Date.now();meSave();if(n&&screen==="home")render()}
-  catch(e){if(/身份失效/.test(e.message)){me=null;meSave();if(screen==="home")render()}}
-  finally{syncing=false}}
-async function uploadRun(g){const o=g.over;if(!o||!me||!me.token||(typeof window!=="undefined"&&window.__bot))return;
-  o.up={state:"sending"};if(screen==="end")render();
-  try{const r=await api("/api/score",{token:me.token,mode:g.daily?"daily":"rand",day:g.daily?g.label:todayLabel(),h:o.h,cites:o.cites,year:o.year,kind:o.kind,title:o.title,cls:CLASSES[g.cls].n,adv:ADVISORS[g.adv].n,aid:g.aidN>0,ver:VER});
-    o.up={state:"ok",...r}}
-  catch(e){o.up={state:"err",msg:e.message};if(/身份失效/.test(e.message)){me=null;meSave()}}
-  if(screen==="end"&&G===g)render()}
-/* 排行榜页面 */
-let lb={tab:"cites",data:null,err:"",loading:false,from:"home"};
-async function loadBoard(){lb.loading=true;lb.err="";lb.data=null;render();
-  try{lb.data=await api(lb.tab==="daily"?`/api/board?type=daily&day=${todayLabel()}`:"/api/board?type=cites")}catch(e){lb.err=e.message}
-  lb.loading=false;if(screen==="board")render()}
-const KIND_CN={grad:"毕业",fail:"分流",fired:"劝退",bald:"退学",expelled:"开除",offer:"上岸"};
+    const {api}=await leaderboard();
+    o.notice='';
+    o.scores??=scoreRequests(g);
+    for(const score of o.scores){
+      if(!['ready','retry'].includes(score.state))continue;
+      if(score.after>Date.now()){score.msg='请稍后再试';continue}
+      score.attempts++;
+      try{
+        const receipt=await api.submit(score.request);
+        if(receipt?.status!=='PROCESSED')throw Error('Invalid receipt');
+        score.receipt=receipt;score.state='ok';
+        score.msg=receipt.targets?.[0]?.effect==='NO_CHANGE'?'未超过本期最佳':'已提交';
+      }catch(e){
+        const code=e?.code;
+        if(code==='LEADERBOARD_MATERIALIZATION_PENDING'){score.state='ok';score.msg='已记录，排名更新中';continue}
+        const denied=code==='PERMISSION_DENIED';
+        const retry=denied||code==='CAPABILITY_UNAVAILABLE';
+        score.state=retry&&score.attempts<3?'retry':'failed';
+        score.after=Date.now()+Math.max(0,Number(e?.details?.retryAfterMs??e?.retryAfterMs)||0);
+        score.msg=denied?'未授权上榜':'本局未能上榜';
+        // 不在拒绝授权后为第二个榜单再次弹窗。
+        if(denied){for(const s of o.scores)if(s.state==='ready'){s.state=score.state;s.msg=score.msg}break}
+      }
+    }
+  }catch{o.notice='神游排行榜暂不可用，本局结算不受影响。'}
+  finally{o.sending=false;if(G===g&&screen==='end')render()}
+}
+function boardLine(g){
+  const o=g.over,scores=o.scores||[];
+  const text=o.notice||(o.sending||!scores.length?'正在提交神游成绩…':scores.map(s=>`${BOARDS[s.key].name} · ${s.msg}`).join('　'));
+  return `<p class="small">${esc(text)} ${!o.sending&&scores.some(s=>s.state==='retry')?'<button class="btn ghost sm" data-a="reup">重试上榜</button>':''} <button class="btn ghost sm" data-a="board:end">看排行榜</button></p>`;
+}
+const lb={tab:'cites',from:'home',seq:0};
+async function loadBoard(retries=2){
+  const seq=++lb.seq,{boardCode,viewCode}=BOARDS[lb.tab];
+  Object.assign(lb,{loading:true,err:'',page:null,mine:null});render();
+  try{
+    const {api}=await leaderboard(),query={boardCode,viewCode,window:'CURRENT'};
+    const [page,mine]=await Promise.all([api.getTop({...query,boardKind:'PLAYER_VALUE',limit:50}),api.getMyValue(query).catch(()=>null)]);
+    if(seq!==lb.seq)return;
+    lb.page=page;lb.mine=mine;
+    if(page.projection.status==='DELAYED'&&retries>0)setTimeout(()=>{
+      if(screen==='board'&&seq===lb.seq)loadBoard(retries-1);
+    },Math.max(1000,Number(page.projection.retryAfter)||2000));
+  }catch{if(seq===lb.seq)lb.err='神游排行榜暂不可用。你可以继续游戏，稍后再试。'}
+  finally{if(seq===lb.seq){lb.loading=false;if(screen==='board')render()}}
+}
 function viewBoard(){
-  const d=lb.data,mine=d&&me?d.all.indexOf(me.uid)+1:0,inTop=d&&me&&d.rows.some(r=>r.uid===me.uid);
-  return `<section class="panel"><div class="row between"><h2>排行榜</h2><button class="btn ghost sm" data-a="lbback">${lb.from==="end"?"回结算页":"回首页"}</button></div>
-    <div class="row" style="margin-top:10px"><button class="btn ${lb.tab==="cites"?"":"ghost"} sm" data-a="lbtab:cites">全站最高引用</button><button class="btn ${lb.tab==="daily"?"":"ghost"} sm" data-a="lbtab:daily">今日种子 ${todayLabel()}</button></div>
-    <p class="small muted" style="margin:8px 0 0">${lb.tab==="daily"?"今天的今日种子局，比 h-index，打平比总引用。每人只算最好的一局。":"所有局里单局总引用最高的一次，随机局和今日种子都算。每人只算最好的一局。"}${me?` 你的名字：<b>${esc(me.name)}</b>`:` 你还没起名字，成绩不会上传。`}</p>
-    ${lb.loading?`<p class="muted" style="margin-top:12px">加载中…</p>`:lb.err?`<p style="margin-top:12px">${esc(lb.err)}。游戏本身不受影响。</p><button class="btn ghost sm" data-a="lbtab:${lb.tab}">重试</button>`:
-      d&&d.rows.length?`<table class="lbtab"><tr><th>#</th><th>名字</th><th>h</th><th>总引用</th><th>结局</th></tr>${d.rows.map(r=>`<tr class="${me&&r.uid===me.uid?"me":""}"><td>${r.rank}</td><td>${esc(r.name)}${r.aid?` <span class="chip rev">外援</span>`:""}</td><td class="num">${r.h}</td><td class="num">${r.cites}</td><td class="small">博${r.year} ${KIND_CN[r.kind]||""}${lb.tab==="cites"?`<br><span class="muted">${r.mode==="daily"?"今日种子 "+esc(r.day):"随机局"}</span>`:""}</td></tr>`).join("")}</table>
-      ${me&&mine&&!inTop?`<p class="small" style="margin-top:8px">你排第 ${mine} 名，共 ${d.total} 人。</p>`:`<p class="small muted" style="margin-top:8px">共 ${d.total} 人上榜。</p>`}`:
-      `<p class="muted" style="margin-top:12px">${lb.tab==="daily"?"今天还没有人交今日种子的成绩。":"还没有人上传成绩。"}</p>`}
-  </section>`}
-function boardLine(g){const o=g.over,u=o.up;
-  if(!me)return `<p class="small" style="margin:6px 0 0">还没起名字，这局成绩没上传。 <button class="btn ghost sm" data-a="nameup">起个名字并上传</button></p>`;
-  if(!u||u.state==="sending")return `<p class="small muted" style="margin:6px 0 0">正在上传成绩…</p>`;
-  if(u.state==="err")return `<p class="small" style="margin:6px 0 0">成绩上传失败：${esc(u.msg)}。 <button class="btn ghost sm" data-a="reup">重试</button></p>`;
-  return `<p class="small" style="margin:6px 0 0">已上传。${u.rank_daily?`今日种子第 <b>${u.rank_daily}</b>/${u.total_daily} 名，`:""}全站最高引用第 <b>${u.rank_cites}</b>/${u.total_cites} 名。 <button class="btn ghost sm" data-a="board:end">看排行榜</button></p>`}
+  const {tab,page,mine}=lb,daily=tab==='daily';
+  const fmt=v=>daily?`h ${Math.floor(v/DAILY_BASE)} · ${v%DAILY_BASE} 引用`:`${v} 引用`;
+  const status=page?.projection?.status;
+  let personal='';
+  if(mine?.valueState==='AVAILABLE'){
+    const p=mine.projection,rank=p?.value?.rank;
+    personal=`我的最佳 · ${fmt(mine.member.value)} · ${p?.status==='PENDING'?'排名更新中':rank==null?'未进入展示范围':`第 ${Number(rank)} 名`}`;
+  }else if(mine)personal=mine.valueState==='DETAIL_EXPIRED'?'个人成绩明细已过期':'本期还没有提交成绩';
+  const rows=status==='READY'?page.items:[];
+  const hint=lb.loading?'正在读取…':lb.err||(status==='DELAYED'?'排名更新中…':'本期还没有人上榜。');
+  return `<section class="panel"><div class="row between"><h2>神游排行榜</h2><button class="btn ghost sm" data-a="lbback">${lb.from==='end'?'回结算页':'回首页'}</button></div>
+    <div class="row">${Object.entries(BOARDS).map(([key,b])=>`<button class="btn ${key===tab?'':'ghost'} sm" data-a="lbtab:${key}">${b.name}</button>`).join('')}</div>
+    <p class="small muted">${daily?'只计今日种子局。先比 h-index，同分比总引用。':'每四周一期，随机局与今日种子局都计入。每人只取单局最高总引用。'}</p>
+    <p>${esc(personal)}</p>
+    ${rows.length?`<table class="lbtab"><tr><th>名次</th><th>神游玩家</th><th>成绩</th></tr>${rows.map(r=>`<tr class="${r.player.isCurrentPlayer?'me':''}"><td>${Number(r.rank)}</td><td>${esc(r.player.displayName||'玩家')}</td><td>${esc(fmt(r.value))}</td></tr>`).join('')}</table>`:`<p class="muted">${esc(hint)}</p>`}
+    ${lb.loading?'':`<button class="btn ghost sm" data-a="lbtab:${tab}">刷新榜单</button>`}</section>`;
+}
 function tipsSave(){try{localStorage.setItem("phd-rogue-tips",JSON.stringify(tips))}catch(e){}}
 const inHand=(g,f)=>screen==="work"&&g.hand.some(c=>f(CARDS[c.id]));
 /* 新手引导：在对的时刻高亮界面上的某一块，旁边弹出说明。每段只出现一次 */
@@ -1648,7 +1726,7 @@ function finish(g,kind){
   checkTitles(g,g.over);
   if(!best||h>best.h||(h===best.h&&cites>best.cites)){best={h,cites,title,label:g.label};try{localStorage.setItem("phd-rogue-best4",JSON.stringify(best))}catch(e){}}
   saveSeen();screen="end";busy=false;g.work=null;render();
-  uploadRun(g).then(syncProg);
+  void uploadRun(g);
 }
 
 /* ---------- 渲染 ---------- */
@@ -1673,6 +1751,9 @@ const LESSON=[
  ['buy','Workshop 录用！经费 +4','练习固定录用，正式局要看录用率。录用后的论文会逐渐获得引用。','♥ 咖啡续命 · 20 经费','买「咖啡续命」。以后抽到它，就能用 5 根头发换 1 精力。'],
  ['done','第一篇论文到手了！','新牌已入库。正式局要持续发论文，靠引用提高 h 指数，过年底考核。','结束练习','打牌攒材料，投稿，等录用。接下来试试正式局吧。']
 ];
+const LESSON_DONE='phd-lesson-done';
+let lessonDone=false;
+try{lessonDone=localStorage.getItem(LESSON_DONE)==='1'}catch{}
 function startLesson(){
   G=createRun(1401,'新手练习',false,false);const g=G;
   g.lesson=0;g.mates=DEF_MATES.map(m=>({...m}));initCohorts(g);g.rivals=g.mates.map(rivalFor);
@@ -1704,7 +1785,12 @@ function lessonAction(action){
     case 'S':g.path.push(0);publish(g,g.review.shift());break;
     case 'buy':g.money-=20;g.deck.push({id:'coffee',art:0,up:false});break;
   }
-  g.lesson++;render();
+  g.lesson++;
+  if(LESSON[g.lesson][0]==='done'){
+    lessonDone=true;
+    try{localStorage.setItem(LESSON_DONE,'1')}catch{}
+  }
+  render();
 }
 function lessonWorkshop(g,key){
   const n=needOf(g,'ws'),sent=g.review.length>0;
@@ -1872,7 +1958,7 @@ const music=(()=>{
   function sync(gesture=false){
     if(window.__bot)return;
     refresh();
-    if(!enabled||document.hidden||!['map','work'].includes(screen)){
+    if(adPlaying||!enabled||document.hidden||!['map','work'].includes(screen)){
       if(timer){clearInterval(timer);timer=null;ctx.suspend().catch(()=>{})}return;
     }
     if(!gesture&&!ctx)return;
@@ -1928,7 +2014,7 @@ function rulesHtml(){return `    <div class="kicker" style="margin-top:10px">基
     <div><b>打牌</b>每回合 3 点精力、抽 5 张，在工位每回合掉 5 根头发，头发 30 以下每回合精力 -1。额外精力每回合有上限，弃牌堆每回合只能洗回一次。</div>
     <div><b>投稿</b>凑齐点子、实验、稿子就能投，2 回合后出结果。水会好中引用低，Oral 难中引用高。各会要的材料配比每年变一次。</div>
     <div><b>录用</b>录用率是各种加成连乘，再按会议封顶：Workshop 95%，顶会 85%，Oral 80%。</div>
-    <div><b>排行榜</b>第一次开局时起个名字，每局结束自动上传成绩。今日种子按 h-index 排，另有全站单局最高总引用榜。中途放弃的局不上传。</div>
+    <div><b>排行榜</b>正式局结算时由神游请求上榜授权，可拒绝。今日种子按 h-index 排，同分比总引用。四周榜取单局最高引用。中途放弃的局不上传。</div>
     <div><b>存档</b>每次选节点、打出一张牌后都会自动存档。关掉页面再打开，首页点“继续上一局”。</div>
     <div><b>留校察看</b>年度考核只差 1 时，每局有一次留校察看：不出局，但导师好感 -15，明年考核线 +1。</div>
     </div><div class="kicker" style="margin-top:12px">进阶</div><div class="rules">
@@ -1958,6 +2044,9 @@ function rulesHtml(){return `    <div class="kicker" style="margin-top:10px">基
   </div>`}
 function viewHome(){
   metaRoll();const sv=peekRun();
+  const first=!lessonDone&&!meta.games&&!sv&&!best;
+  const modes=first?['lesson','daily','rand']:['daily','rand','lesson'];
+  const labels={lesson:'新手练习',daily:'今日种子',rand:'随机开局'};
   const n=TITLES.filter(t=>owned[t.id]).length;
   return `${sv?`<section class="panel resume"><div class="row between"><div><div class="kicker">上一局还没打完</div>
       <div style="margin-top:4px">${sv.g.daily?"今日种子 "+esc(sv.g.label):"随机局"} · 博${sv.g.year} 第 ${Math.min(sv.g.layer+1,7)} 站 · h-index ${hIndex(sv.g.papers)}</div>
@@ -1966,25 +2055,24 @@ function viewHome(){
     <div class="kicker">CS / AI 方向 · 卡牌肉鸽 · 一局约 15 分钟 · 原型 v0.14</div>
     <h1>读博肉鸽</h1>
     <p class="sub">拿头发换论文，拿论文换学位。</p>
-    <p class="small muted">第一次玩？跟师兄走三站，投出第一篇论文。不占次数，不影响存档。</p>
+    ${first?'<p class="small muted">第一次玩？跟师兄走三站，投出第一篇论文。不占次数，不影响存档。</p>':''}
     <div class="row" style="margin-top:14px">
-      <button class="btn" data-a="lesson">新手练习</button>
-      <button class="btn ghost" data-a="daily">今日种子</button>
-      <button class="btn ghost" data-a="rand">随机开局</button>
+      ${modes.map((mode,i)=>`<button class="btn${i?' ghost':''}" data-a="${mode}">${labels[mode]}</button>`).join('')}
       <button class="btn ghost" data-a="lib">图鉴</button>
       ${best?`<span class="small muted num">个人最佳：h-index ${best.h} · ${best.cites} 引用（${esc(best.title)}）</span>`:""}
     </div>
     <p class="small muted">今日种子每天一换，和朋友挑战同一张地图。</p>
   </section>
-  <section class="panel"><div class="row between"><div><div class="kicker">排行榜 · 和朋友比一比</div>
-      <div style="margin-top:4px">${me?`你的名字：<b>${esc(me.name)}</b>`:"还没起名字，成绩不会上传"}</div></div>
-      <span class="row"><button class="btn ghost" data-a="board:home">看排行榜</button><button class="btn ghost" data-a="rename">${me?"改名":"起个名字"}</button>${me?`<button class="btn ghost" data-a="setpass">${me.pass?"改口令":"设口令"}</button>`:`<button class="btn ghost" data-a="login">已有名字？登录</button>`}</span></div>
-    ${me&&!me.pass?`<p class="small muted" style="margin:8px 0 0">还没设口令：换浏览器或换手机时就找不回这个名字了。设一个口令，以后在别处用名字加口令登录。</p>`:me?`<p class="small muted" style="margin:8px 0 0">称号、解锁的出身和卡牌、图鉴、个人最佳都跟着名字走，换设备登录后自动找回。</p>`:""}</section>
-  <section class="panel"><div class="row between"><div><div class="kicker">咖啡券 · 测试版的广告是模拟的</div>
+  <section class="panel"><div class="row between"><div><div class="kicker">神游排行榜</div>
+    <div style="margin-top:4px">四周最高引用 · 今日种子</div></div>
+    <button class="btn ghost" data-a="board:home">看排行榜</button></div>
+    <p class="small muted">上榜使用神游身份。存档、称号和图鉴保存在本机。</p></section>
+  <section class="panel"><div class="row between"><div><div class="kicker">咖啡券</div>
       <div style="margin-top:4px"><b class="num" style="font-size:22px;font-family:var(--display)">${meta.tk}</b> 张 · 今天的免费局还剩 <b class="num">${Math.max(0,FREE_RUNS-meta.runs)}</b>/${FREE_RUNS}</div></div>
-      <button class="btn ghost" data-a="ad" ${meta.ad>=AD_CAP?"disabled":""}>看广告领 1 张（今天 ${meta.ad}/${AD_CAP}）</button></div>
+      <button class="btn ghost" data-a="ad" ${!adOffer||meta.ad>=AD_CAP||adPlaying?"disabled":""}>${adLabel()}</button></div>
+    <div role="status" class="small muted">${esc(adNotice)}</div>
     <details class="coupon"><summary>咖啡券怎么用</summary>
-      <p>每天前 ${FREE_RUNS} 局免费，之后每开一局用 1 张。看广告（每天最多 ${AD_CAP} 次）或每天第一次分享战报都能领券。</p>
+      <p>每天前 ${FREE_RUNS} 局免费，之后每开一局用 1 张。每天首次分享战报可领 1 张。在支持的渠道，看完一条广告可领 1 张，每天最多 ${AD_CAP} 张。</p>
       <p><b>局内可以用券的场景</b></p>
       <ul>
         <li><b>戴假发</b>：头发掉光时，头发回到 40，这局继续。每局 1 次。</li>
@@ -2185,16 +2273,12 @@ function viewEnd(){
 
 /* ---------- 输入 ---------- */
 document.addEventListener("click",e=>{
+  if(adPlaying)return;
   const b=e.target.closest("[data-a]");if(!b||b.disabled)return;
   const [a,arg]=b.dataset.a.split(":");
   if(a==='music'){music.toggle();return}
   if(G?.lesson!=null){lessonAction(a);return}
   if(a==='lesson'&&screen==='home'){startLesson();return}
-  if(a==="nameok"){submitName();return}
-  if(a==="nameskip"){closeName();return}
-  if(a==="namelogin"){e.preventDefault();if(nameDlg){nameDlg.mode="login";nameDlg.err="";nameDlg.pw="";renderName()}return}
-  if(a==="namereg"){e.preventDefault();if(nameDlg){nameDlg.mode="reg";nameDlg.err="";renderName()}return}
-  if(nameDlg)return;
   if(a==="modal"){const m=modalState;modalState=null;renderModal();m.res(+arg);return}
   if(modalState)return;
   if(a==="tournext"){if(tour){tour.i++;if(tour.i>=tour.steps.length)tourEnd(false);else placeTour(true)}return}
@@ -2205,15 +2289,11 @@ document.addEventListener("click",e=>{
       if(i===1){["map1","work1","lab"].forEach(k=>delete tips.seen[k]);tips.off=false;tipsSave();const t=TIPS.find(x=>x[0]===(screen==="map"?(G.year===1&&G.layer===0?"map1":"lab"):"work1"));const steps=t[2](G).filter(st=>document.querySelector(`[data-tour="${st[0]}"]`));if(steps.length){tour={id:t[0],steps,i:0};placeTour(true)}}})}return}
   if(tour)return;
   if(a==="resume"){loadRun();return}
-  if(a==="rename"){askName(!!me);return}
-  if(a==="setpass"){if(me)askPass();return}
-  if(a==="login"){askName(false).then(()=>{});if(nameDlg){nameDlg.mode="login";renderName()}return}
   if(a==="board"){lb.from=arg||"home";lb.tab="cites";screen="board";loadBoard();return}
   if(a==="lbtab"){lb.tab=arg;loadBoard();return}
   if(a==="lbback"){screen=lb.from==="end"&&G&&G.over?"end":"home";render();return}
-  if(a==="nameup"){askName(false,"起好名字后，这一局的成绩马上上传。").then(ok=>{if(ok&&G&&G.over)uploadRun(G)});return}
   if(a==="reup"){if(G&&G.over)uploadRun(G);return}
-  if(a==="daily"||a==="rand"){const go=async()=>{if(!me&&!noName())await askName(false,"第一次玩，先起个名字吧。排行榜上显示这个名字，朋友们靠它认出你。");newGame(a==="daily")};if(peekRun()){busy=true;modal({kicker:"开新局",title:"上一局还没打完",body:"开新局会覆盖上一局的存档。",choices:[{label:"继续上一局",sub:""},{label:"开新局",sub:"上一局作废"}]}).then(i=>{busy=false;if(i===0)loadRun();else go()})}else go();return}
+  if(a==="daily"||a==="rand"){const go=()=>newGame(a==="daily");if(peekRun()){busy=true;modal({kicker:"开新局",title:"上一局还没打完",body:"开新局会覆盖上一局的存档。",choices:[{label:"继续上一局",sub:""},{label:"开新局",sub:"上一局作废"}]}).then(i=>{busy=false;if(i===0)loadRun();else go()})}else go();return}
   else if(a==="home"){screen="home";G=null;render()}
   else if(a==="node")chooseNode(+arg);
   else if(a==="play")playCard(+arg);else if(a==="submit")submit(arg);else if(a==="resub")resubmit(+arg);
@@ -2224,7 +2304,7 @@ document.addEventListener("click",e=>{
   else if(a==="tip"){tips.seen[arg]=1;tipsSave();render()}
   else if(a==="tipoff"){tips.off=true;tipsSave();render()}
   else if(a==="tipreset"){tips={off:false,seen:{}};tipsSave();render()}
-  else if(a==="ad"){if(!busy){busy=true;watchAd().then(()=>{busy=false;render()})}}
+  else if(a==="ad"){if(!busy){busy=true;watchAd().finally(()=>{busy=false;if(screen==="home")render()})}}
   else if(a==="save"||a==="share"){const im=document.getElementById("share-img"),t=document.getElementById("share-text"),m=document.getElementById("copy-msg");
     if(a==="save"){try{const l=document.createElement("a");l.href=im.src;l.download="读博肉鸽战报.png";document.body.appendChild(l);l.click();l.remove();m.textContent="已尝试保存。没反应的话，长按或右键图片保存。"}catch(err){m.textContent="请长按或右键图片保存。"}}
     else{(async()=>{try{if(!im||!navigator.canShare)throw 0;const f=new File([dataBlob(im.src)],"读博肉鸽战报.png",{type:"image/png"});if(!navigator.canShare({files:[f]}))throw 0;await navigator.share({files:[f],text:t.value});m.textContent="已分享。"+shareReward()}
@@ -2241,8 +2321,8 @@ document.addEventListener("click",e=>{
 });
 if(typeof window!=="undefined")window.__api={get G(){return G},get screen(){return screen},get busy(){return busy},newGame,chooseNode,playCard,submit,resubmit,clap,endTurn,canAfford,cardCost,playable,CARDS,RELICS,VENUES,TITLES,TARGETS,TWISTS,todayLabel,viewBoard,uploadRun,saveRun,loadRun,peekRun,clearRun,projH,convert,CLASSES,offerNeed,hIndex,target,PN,MATES,RKEY,NEEDS,expP,accProb,needOf,taxOf,artOf,ARTS,EVENTS,LOCKS,viewLib,render,get meta(){return meta},TIPS,curTip};
 render();
-/* 打开页面时在后台同步一次进度 */
-setTimeout(syncProg,300);
+document.addEventListener("DOMContentLoaded",refreshAds,{once:true});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!adPlaying&&screen==="home")refreshAds()});
 </script>
 </body>
 </html>
