@@ -70,6 +70,10 @@ systemctl restart phdboard
 
 echo "== 4/5 Caddy（HTTPS）"
 cat > /etc/caddy/Caddyfile <<EOF
+http://${IP} {
+	redir https://${DOMAIN}{uri} 302
+}
+
 ${DOMAIN} {
 	encode gzip
 	header {
